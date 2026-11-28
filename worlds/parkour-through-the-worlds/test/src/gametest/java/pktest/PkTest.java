@@ -465,7 +465,7 @@ public class PkTest implements FabricClientGameTest {
 				if (viaPhase) return 4;					// round a wall: run on to the edge
 				double Lf = flight(true, vAlong, 0, 0, wantSprint, 1, surf, slip, cap);
 				double Lb = flight(true, vAlong, 0, 0, wantSprint, -1, surf, slip, cap);
-				if (D <= Lf - 0.3 && D >= Lb) return wantSprint ? 1 : 5; // this jump lands on it
+				if (D <= Lf - 0.6 && D >= Lb) return wantSprint ? 1 : 5; // this jump lands on it easily (near the limit: wait for the edge)
 				if (D < Lb && vAlong > 0.05) return 2;					 // too fast for it: brake
 				return wantSprint ? 4 : 0;
 			});
