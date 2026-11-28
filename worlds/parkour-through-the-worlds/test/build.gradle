@@ -31,6 +31,8 @@ afterEvaluate {
 		vmArg "-Dpktest.zip=${abs(project.findProperty('zip') ?: (lab ? 'build/lab/lab-datapack.zip' : '../release/parkour-through-the-worlds-datapack-2.0.0.zip'))}"
 		vmArg "-Dpktest.path=${abs(project.findProperty('coursepath') ?: (lab ? 'build/lab/lab-path.json' : '../src/path.json'))}"
 		vmArg "-Dpktest.lab=${lab}"
+		vmArg "-Dpktest.shots=${project.hasProperty('shots')}"
+		vmArg "-Dpktest.every=${project.findProperty('every') ?: '1'}"
 		vmArg "-Dpktest.makeworld=${abs(project.findProperty('makeworld'))}"
 		vmArg "-Dpktest.verifyworld=${abs(project.findProperty('verifyworld'))}"
 		vmArg "-Dpktest.quick=${project.findProperty('quick') ?: 'false'}"

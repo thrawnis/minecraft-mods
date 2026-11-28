@@ -55,6 +55,7 @@ public class PkTest implements FabricClientGameTest {
 			sp.getClientLevel().waitForChunksRender();
 			TestServerContext server = sp.getServer();
 			server.runCommand("gamerule fall_damage false");
+			server.runCommand("difficulty peaceful");
 			server.runCommand("gamerule advance_time false");
 			server.runCommand("time set day");
 			server.runCommand("gamemode adventure @a");
@@ -105,6 +106,39 @@ public class PkTest implements FabricClientGameTest {
 				}
 				return;
 			}
+			if (Boolean.getBoolean("pktest.shots")) {
+				// scenery screenshots from the viewpoints in the path file
+				int n = 0;
+				for (JsonElement el : path.getAsJsonArray("views")) {
+					JsonArray v = el.getAsJsonArray();
+					if (n++ % Integer.getInteger("pktest.every", 1) != 0) continue;
+					server.runCommand(String.format(java.util.Locale.ROOT, "tp @p %d %d %d %.1f %.1f", origin.getX() + v.get(0).getAsInt(),
+							origin.getY() + v.get(1).getAsInt(), origin.getZ() + v.get(2).getAsInt(), v.get(3).getAsDouble(), v.get(4).getAsDouble()));
+					server.runCommand("gamemode spectator @p");
+					context.waitTicks(80);
+					sp.getClientLevel().waitForChunksRender();
+					String name = "view-" + n + "-" + v.get(5).getAsString().toLowerCase().replace(' ', '-');
+					System.out.println("[pktest] screenshot " + context.takeScreenshot(name));
+				}
+				return;
+			}
+			if (Boolean.getBoolean("pktest.lab")) {
+				// sprint probe: hold forward + sprint on the start platform and watch the speed
+				server.runCommand("tp @p ~-3 ~ ~");
+				context.waitTicks(5);
+				in.holdKey(o -> o.keyUp);
+				in.holdKey(o -> o.keySprint);
+				for (int k = 0; k < 8; k++) {
+					context.waitTick();
+					System.out.println("[pktest] probe tick " + k + ": " + context.computeOnClient(mc -> String.format("sprinting=%s speed=%.3f food=%d sprintKey=%s fwd=%s",
+							mc.player.isSprinting(), mc.player.getDeltaMovement().horizontalDistance(), mc.player.getFoodData().getFoodLevel(),
+							mc.options.keySprint.isDown(), mc.options.keyUp.isDown())));
+				}
+				in.releaseKey(o -> o.keyUp);
+				in.releaseKey(o -> o.keySprint);
+				server.runCommand("execute as @p run function ptw:restart");
+				context.waitTicks(10);
+			}
 			List<String> failures = new ArrayList<>();
 			java.util.Map<String, int[]> tplStats = new java.util.TreeMap<>(); // tpl -> {first try, after retry, failed}
 			java.util.Map<String, String> segResult = new java.util.LinkedHashMap<>();
@@ -123,13 +157,17 @@ public class PkTest implements FabricClientGameTest {
 					ok = jump(context, from, target, why);
 					if (ok) break;
 					detail = why[0];
-					if (++attempt > 2) break;
+					if (++attempt > 14) break;
 					// retry from a few jumps back, so long jumps get their run-up again
 					int r = restartPoint(nodes, i, lab);
 					BlockPos e0 = nodes.get(r).entry();
 					in.releaseKey(o -> o.keyUp);
 					in.releaseKey(o -> o.keySprint);
-					server.runCommand("tp @p " + (e0.getX() + 0.5) + " " + (e0.getY() + 1) + " " + (e0.getZ() + 0.5));
+					// start each retry a different fraction of a block back, so take-off lands on a different tick
+					double shift = 0.021 * attempt; // 15 tries cover a whole tick of running
+					Node nx = nodes.get(Math.min(nodes.size() - 1, r + 1));
+					double ddx = nx.entry().getX() - e0.getX(), ddz = nx.entry().getZ() - e0.getZ(), dl = Math.max(1e-6, Math.hypot(ddx, ddz));
+					server.runCommand(String.format(java.util.Locale.ROOT, "tp @p %.3f %d %.3f", e0.getX() + 0.5 - ddx / dl * shift, e0.getY() + 1, e0.getZ() + 0.5 - ddz / dl * shift));
 					context.waitTicks(10);
 					boolean replay = true;
 					for (int k = r + 1; k < i && replay; k++) {
