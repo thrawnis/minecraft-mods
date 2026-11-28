@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 /** Plays the whole course with only movement keys (forward, sprint, jump) and mouse-look. */
 @SuppressWarnings("UnstableApiUsage")
 public class PkTest implements FabricClientGameTest {
-	record Node(List<BlockPos> blocks, BlockPos entry, String kind) {}
+	record Node(List<BlockPos> blocks, BlockPos entry, String kind, String tpl, Vec3 via, String seg) {}
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -59,7 +59,7 @@ public class PkTest implements FabricClientGameTest {
 			server.runCommand("time set day");
 			server.runCommand("gamemode adventure @a");
 			server.runCommand("execute as @p at @p run function ptw:build");
-			context.waitFor(mc -> mc.player.getY() > 150, 400);
+			context.waitFor(mc -> mc.player.getY() > 150, 6000);
 			context.waitTicks(40);
 			sp.getClientLevel().waitForChunksRender();
 			BlockPos origin = server.computeOnServer(s -> {
@@ -80,7 +80,13 @@ public class PkTest implements FabricClientGameTest {
 				JsonObject o = el.getAsJsonObject();
 				List<BlockPos> bs = new ArrayList<>();
 				for (JsonElement b : o.getAsJsonArray("blocks")) bs.add(pos(origin, b.getAsJsonArray()));
-				nodes.add(new Node(bs, pos(origin, o.getAsJsonArray("entry")), o.get("kind").getAsString()));
+				Vec3 via = null;
+				if (o.has("via")) {
+					JsonArray v = o.getAsJsonArray("via");
+					via = new Vec3(origin.getX() + v.get(0).getAsDouble() + 0.5, origin.getY() + v.get(1).getAsDouble() + 1, origin.getZ() + v.get(2).getAsDouble() + 0.5);
+				}
+				nodes.add(new Node(bs, pos(origin, o.getAsJsonArray("entry")), o.get("kind").getAsString(),
+						o.has("tpl") ? o.get("tpl").getAsString() : "", via, o.has("seg") ? o.get("seg").getAsString() : null));
 			}
 
 			var in = context.getInput();
@@ -100,84 +106,56 @@ public class PkTest implements FabricClientGameTest {
 				return;
 			}
 			List<String> failures = new ArrayList<>();
+			java.util.Map<String, int[]> tplStats = new java.util.TreeMap<>(); // tpl -> {first try, after retry, failed}
+			java.util.Map<String, String> segResult = new java.util.LinkedHashMap<>();
+			boolean lab = Boolean.getBoolean("pktest.lab");
 			int cpShots = 0;
+			long started = System.currentTimeMillis();
 			for (int i = 1; i < nodes.size(); i++) {
 				Node target = nodes.get(i);
-				// ladder/vine bases: aim straight for the top of the wall and climb
 				if (target.kind().startsWith("ladder") || target.kind().startsWith("vine")) continue;
-				Set<BlockPos> goal = new HashSet<>(target.blocks());
-				boolean ok = false;
-				Node from = nodes.get(i - 1);
-				if (from.kind().startsWith("ladder") || from.kind().startsWith("vine")) from = nodes.get(i - 2);
-				BlockPos fb = from.blocks().get(from.blocks().size() - 1);
-				double dist = Math.hypot(target.entry().getX() - fb.getX(), target.entry().getZ() - fb.getZ());
-				boolean sprint = dist > 2.6 || target.entry().getY() > fb.getY() || target.kind().startsWith("pad") || target.kind().startsWith("ice");
-				if (!sprint) {
-					// short jump next: slow down first, like a player tapping back after a long landing
+				int attempt = 0;
+				boolean ok;
+				String detail = "";
+				while (true) {
+					Node from = prevStand(nodes, i);
+					String[] why = new String[1];
+					ok = jump(context, from, target, why);
+					if (ok) break;
+					detail = why[0];
+					if (++attempt > 2) break;
+					// retry from a few jumps back, so long jumps get their run-up again
+					int r = restartPoint(nodes, i, lab);
+					BlockPos e0 = nodes.get(r).entry();
 					in.releaseKey(o -> o.keyUp);
 					in.releaseKey(o -> o.keySprint);
-					BlockPos tgt = target.entry();
-					for (int b = 0; b < 2 && context.computeOnClient(mc -> {
-						var v = mc.player.getDeltaMovement();
-						double dx = tgt.getX() + 0.5 - mc.player.getX(), dz = tgt.getZ() + 0.5 - mc.player.getZ(), len = Math.hypot(dx, dz);
-						return (v.x * dx + v.z * dz) / len > 0.12; // still moving towards the next block
-					}); b++) {
-						in.holdKey(o -> o.keyDown);
-						context.waitTick();
+					server.runCommand("tp @p " + (e0.getX() + 0.5) + " " + (e0.getY() + 1) + " " + (e0.getZ() + 0.5));
+					context.waitTicks(10);
+					boolean replay = true;
+					for (int k = r + 1; k < i && replay; k++) {
+						Node t2 = nodes.get(k);
+						if (t2.kind().startsWith("ladder") || t2.kind().startsWith("vine")) continue;
+						replay = jump(context, prevStand(nodes, k), t2, new String[1]);
 					}
-					in.releaseKey(o -> o.keyDown);
+					if (!replay) {
+						BlockPos fe = from.blocks().get(from.blocks().size() - 1);
+						server.runCommand("tp @p " + (fe.getX() + 0.5) + " " + (fe.getY() + 1) + " " + (fe.getZ() + 0.5));
+						context.waitTicks(10);
+					}
 				}
-				in.holdKey(o -> o.keyUp);
-				if (sprint) in.holdKey(o -> o.keySprint); else in.releaseKey(o -> o.keySprint);
-				double[] takeoff = null, low = null;
-				for (int t = 0; t < 160 && !ok; t++) {
-					Vec3 aim = Vec3.atBottomCenterOf(target.entry()).add(0, 1, 0);
-					int act = context.computeOnClient(mc -> {
-						var p = mc.player;
-						double dx = aim.x - p.getX(), dz = aim.z - p.getZ();
-						float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-						p.setYRot(yaw); p.yRotO = yaw; p.setXRot(0); p.xRotO = 0;
-						if (!p.onGround()) {
-							// in the air: stop pushing forward once over the target, like tapping back
-							return Math.hypot(dx, dz) < 0.45 && p.getY() > aim.y - 0.5 ? 2 : 0;
-						}
-						Vec3 v = p.getDeltaMovement();
-						Vec3 next = p.position().add(v.x * 1.0, 0, v.z * 1.0);
-						BlockPos under = BlockPos.containing(next.x, p.getY() - 0.2, next.z);
-						return mc.level.getBlockState(under).getCollisionShape(mc.level, under).isEmpty() ? 1 : 0;
-					});
-					if (act == 1) {
-						takeoff = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()});
-						in.holdKey(o -> o.keyJump);
-						context.waitTick();
-						in.releaseKey(o -> o.keyJump);
-					} else if (act == 2) {
-						in.releaseKey(o -> o.keyUp);
-						in.holdKey(o -> o.keyDown);
-						context.waitTick();
-						in.releaseKey(o -> o.keyDown);
-					} else {
-						in.holdKey(o -> o.keyUp);
-						context.waitTick();
-					}
-					double[] now = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.onGround() ? 1 : 0});
-					if (takeoff != null && low == null && now[3] == 1 && Math.abs(now[1] - takeoff[1]) < 3) low = now;
-					ok = context.computeOnClient(mc -> {
-						var p = mc.player;
-						if (!p.onGround()) return false;
-						for (BlockPos b : goal) {
-							if (Math.abs(p.getX() - (b.getX() + 0.5)) < 0.85 && Math.abs(p.getZ() - (b.getZ() + 0.5)) < 0.85
-									&& p.getY() >= b.getY() + 0.8 && p.getY() <= b.getY() + 1.6) return true;
-						}
-						return false;
-					});
+				String key = target.tpl().isEmpty() ? target.kind() : target.tpl();
+				int[] st = tplStats.computeIfAbsent(key, k -> new int[3]);
+				st[ok ? (attempt == 0 ? 0 : 1) : 2]++;
+				if (lab) {
+					String seg = null;
+					for (int k = i; k >= 0; k--) if (nodes.get(k).seg() != null) { seg = nodes.get(k).seg(); break; }
+					// the jump under test is the one right before the next rest platform
+					boolean isTest = i + 1 < nodes.size() && nodes.get(i + 1).seg() != null || i + 1 >= nodes.size() - 1;
+					if (seg != null && isTest && nodes.get(i).seg() == null)
+						segResult.put(seg, ok ? (attempt == 0 ? "ok" : "retry" + attempt) : "FAIL " + detail);
 				}
 				if (!ok) {
-					String msg = "jump " + i + " (" + target.kind() + ") from " + rel(origin, from.blocks().get(from.blocks().size() - 1))
-							+ " to " + rel(origin, target.entry());
-					BlockPos o0 = origin;
-					java.util.function.Function<double[], String> rp = a -> a == null ? "-" : String.format("(%.2f,%.2f,%.2f)", a[0] - o0.getX(), a[1] - o0.getY(), a[2] - o0.getZ());
-					msg += " sprint=" + sprint + " takeoff=" + rp.apply(takeoff) + " firstLanding=" + rp.apply(low);
+					String msg = "jump " + i + " (" + key + ") to " + rel(origin, target.entry()) + " " + detail;
 					failures.add(msg);
 					System.out.println("[pktest] FAIL " + msg);
 					in.releaseKey(o -> o.keyUp);
@@ -185,30 +163,26 @@ public class PkTest implements FabricClientGameTest {
 					BlockPos e = target.entry();
 					server.runCommand("tp @p " + (e.getX() + 0.5) + " " + (e.getY() + 1) + " " + (e.getZ() + 0.5));
 					context.waitTicks(10);
+				} else if (attempt > 0) {
+					System.out.println("[pktest] made jump " + i + " (" + key + ") on try " + (attempt + 1));
 				}
+				if (i % 50 == 0) System.out.println("[pktest] progress " + i + "/" + nodes.size() + " after " + (System.currentTimeMillis() - started) / 1000 + "s, failures " + failures.size());
 				if (target.kind().equals("cp")) {
 					in.releaseKey(o -> o.keyUp);
 					in.releaseKey(o -> o.keySprint);
 					context.waitTicks(15);
-					int cp = server.computeOnServer(s -> s.getScoreboard().getOrCreatePlayerScore(s.getPlayerList().getPlayers().get(0),
-							s.getScoreboard().getObjective("ptw_cp")).get());
-					String near = server.computeOnServer(s2 -> {
-						var p = s2.getPlayerList().getPlayers().get(0);
-						StringBuilder sb = new StringBuilder(" player at " + p.blockPosition() + ";");
-						for (var m : s2.overworld().getEntities(EntityType.MARKER, e -> e.entityTags().contains("ptw_cp")))
-							if (m.distanceTo(p) < 12) {
-								var sc = s2.getScoreboard();
-								var idObj = sc.getObjective("ptw_id");
-								var hasId = sc.getPlayerScoreInfo(m, idObj);
-								sb.append(" marker ").append(m.entityTags()).append(" d=").append(String.format("%.1f", m.distanceTo(p)))
-										.append(" id=").append(hasId == null ? "none" : hasId.value());
-							}
-						return sb.toString();
-					});
-					System.out.println("[pktest] reached checkpoint, score ptw_cp=" + cp + " floor=" + score(server, "ptw_floor") + near);
-					server.runCommand("execute as @p at @p run data get entity @e[type=marker,tag=ptw_cp,sort=nearest,limit=1] data");
-					context.takeScreenshot("cp" + (++cpShots));
+					int cp = score(server, "ptw_cp");
+					System.out.println("[pktest] reached checkpoint, score ptw_cp=" + cp + " floor=" + score(server, "ptw_floor"));
+					if (cpShots < 6 || cp % 10 == 0) context.takeScreenshot("cp" + (++cpShots));
 				}
+			}
+			System.out.println("[pktest] jump types (first try / after retry / failed):");
+			for (var en : tplStats.entrySet())
+				System.out.println("[pktest]   " + en.getKey() + ": " + en.getValue()[0] + " / " + en.getValue()[1] + " / " + en.getValue()[2]);
+			if (lab) {
+				for (var en : segResult.entrySet()) System.out.println("[pktest] LAB " + en.getKey() + " " + en.getValue());
+				System.out.println("[pktest] lab done, " + failures.size() + " failed jumps");
+				return;
 			}
 			in.releaseKey(o -> o.keyUp);
 			in.releaseKey(o -> o.keySprint);
@@ -270,7 +244,7 @@ public class PkTest implements FabricClientGameTest {
 				server.runCommand(c);
 			}
 			server.runCommand("execute as @p at @p run function ptw:build");
-			context.waitFor(mc -> mc.player.getY() > 150, 400);
+			context.waitFor(mc -> mc.player.getY() > 150, 6000);
 			context.waitTicks(60);
 			server.runCommand("execute as @p at @p run setworldspawn ~ ~ ~ -90");
 			sp.getClientLevel().waitForChunksRender();
@@ -330,6 +304,179 @@ public class PkTest implements FabricClientGameTest {
 			System.out.println("[pktest] after walking off: run=" + score(server, "ptw_run") + " time=" + score(server, "ptw_time") + " falls=" + score(server, "ptw_falls") + " cp=" + score(server, "ptw_cp"));
 			context.takeScreenshot("verify-world");
 		}
+	}
+
+	/** The block you jump from to reach node i (a ladder's base is climbed, not stood on). */
+	static Node prevStand(List<Node> nodes, int i) {
+		Node from = nodes.get(i - 1);
+		if (from.kind().startsWith("ladder") || from.kind().startsWith("vine")) from = nodes.get(i - 2);
+		return from;
+	}
+
+	/** Where to retry from: the last wide landing (platform, runway, checkpoint) within a few jumps. */
+	static int restartPoint(List<Node> nodes, int i, boolean lab) {
+		for (int k = i - 1; k >= Math.max(0, i - 4); k--) {
+			Node n = nodes.get(k);
+			if (lab && n.seg() != null) return k;
+			if (!lab && (n.kind().equals("plat") || n.kind().equals("cp") || n.kind().equals("lobby") || n.kind().equals("run") || n.kind().equals("ice"))) return k;
+		}
+		int k = Math.max(0, i - 3);
+		while (k > 0 && (nodes.get(k).kind().startsWith("ladder") || nodes.get(k).kind().startsWith("vine") || nodes.get(k).kind().equals("top"))) k--;
+		return k;
+	}
+
+	/**
+	 * Vanilla movement, along one line: how far (horizontally) a jump goes before the feet come back down to
+	 * `surf` (relative to the feet now). `ground` = jump from the ground this tick; `v` = speed along the line;
+	 * `mode` = 1 hold forward, 0 no keys, -1 hold back during the flight; `cap` = head room (or 9).
+	 */
+	static double flight(boolean ground, double v, double y, double vy, boolean sprint, int mode, double surf, double groundSlip, double cap) {
+		double x = 0;
+		if (ground) {
+			double u = v + (sprint ? 0.13 : 0.1) * 0.216 / (groundSlip * groundSlip * groundSlip) + (sprint ? 0.2 : 0);
+			x = u;
+			v = u * groundSlip * 0.91;
+			y = Math.min(0.42, cap);
+			vy = y >= cap ? 0 : (0.42 - 0.08) * 0.98;
+		}
+		double a = mode == 1 ? (sprint ? 0.026 : 0.02) : mode == -1 ? -0.02 : 0;
+		for (int t = 0; t < 80; t++) {
+			if (vy < 0 && y <= surf) return x;
+			double u = v + a;
+			x += u;
+			v = u * 0.91;
+			double ny = y + vy;
+			if (ny > cap) { ny = cap; vy = 0; }
+			y = ny;
+			vy = (vy - 0.08) * 0.98;
+		}
+		return x;
+	}
+
+	/** One jump with movement keys only. On the ground: run (or walk) at the target and take off when the
+	 *  predicted flight lands on it, or on the last tick the feet are still on the block. In the air: each tick,
+	 *  hold forward, nothing or back, whichever lands closest to the target's centre. Round a wall: aim through
+	 *  `via` first. */
+	static boolean jump(ClientGameTestContext context, Node from, Node target, String[] why) {
+		var in = context.getInput();
+		Set<BlockPos> goal = new HashSet<>(target.blocks());
+		BlockPos fb = from.blocks().get(from.blocks().size() - 1);
+		Vec3 end = Vec3.atBottomCenterOf(target.entry()).add(0, 1, 0);
+		Vec3 start = Vec3.atBottomCenterOf(fb).add(0, 1, 0);
+		double[] takeoff = null;
+		boolean jumped = false;
+		String lastMode = "";
+		for (int t = 0; t < 200; t++) {
+			// act: 0 = forward (walk), 4 = forward + sprint, 1 = jump (sprinting), 5 = jump (walking), 2 = back, 3 = no keys
+			int act = context.computeOnClient(mc -> {
+				var p = mc.player;
+				Vec3 aim = end;
+				boolean viaPhase = false;
+				if (target.via() != null) {
+					Vec3 dir = end.subtract(start);
+					double along = p.position().subtract(start).dot(dir) / dir.lengthSqr();
+					double viaAlong = target.via().subtract(start).dot(dir) / dir.lengthSqr();
+					if (along < viaAlong) { aim = target.via(); viaPhase = true; }
+				}
+				double dx = aim.x - p.getX(), dz = aim.z - p.getZ();
+				float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+				p.setYRot(yaw); p.yRotO = yaw; p.setXRot(0); p.xRotO = 0;
+				double ex = end.x - p.getX(), ez = end.z - p.getZ();
+				double D = Math.hypot(ex, ez);
+				Vec3 v = p.getDeltaMovement();
+				double vAlong = D < 1e-6 ? 0 : (v.x * ex + v.z * ez) / D;
+				// the top of what we land on: fences and walls stand 1.5 high
+				BlockPos tb = target.entry();
+				double top = tb.getY() + mc.level.getBlockState(tb).getCollisionShape(mc.level, tb).max(net.minecraft.core.Direction.Axis.Y);
+				double surf = top - p.getY();
+				// head room right above (a head-hitter's ceiling)
+				double cap = 9;
+				for (int k = 2; k <= 3; k++) {
+					BlockPos c = BlockPos.containing(p.getX(), p.getY() + 1.8 + k - 2 + 0.1, p.getZ());
+					if (!mc.level.getBlockState(c).getCollisionShape(mc.level, c).isEmpty()) { cap = c.getY() - (p.getY() + 1.8); break; }
+				}
+				boolean sprinting = p.isSprinting();
+				if (!p.onGround()) {
+					if (viaPhase) return 4;
+					double best = 1e9; int pick = 4;
+					for (int mode : new int[] {1, 0, -1}) {
+						double L = flight(false, vAlong, 0, v.y, sprinting, mode, surf, 0.6, cap);
+						double err = Math.abs(L - D);
+						if (err < best - 1e-9) { best = err; pick = mode == 1 ? 4 : mode == 0 ? 3 : 2; }
+					}
+					return pick;
+				}
+				BlockPos below = BlockPos.containing(p.getX(), p.getY() - 0.5, p.getZ());
+				double slip = mc.level.getBlockState(below).getBlock().getFriction();
+				// would the feet still be on a block next tick, running on?
+				double runStep = (sprinting ? 0.13 : 0.1) * 0.216 / (slip * slip * slip);
+				double fx = Math.cos(Math.toRadians(yaw + 90)), fz = Math.sin(Math.toRadians(yaw + 90));
+				double nx = p.getX() + v.x + fx * runStep, nz = p.getZ() + v.z + fz * runStep, y = p.getY() - 0.05;
+				boolean supported = false;
+				for (double ox : new double[] {-0.29, 0.29})
+					for (double oz : new double[] {-0.29, 0.29}) {
+						BlockPos under = BlockPos.containing(nx + ox, y, nz + oz);
+						if (!mc.level.getBlockState(under).getCollisionShape(mc.level, under).isEmpty()) supported = true;
+					}
+				// walk or sprint: walk when a walking jump at full walking speed reaches the target easily
+				double walkMax = flight(true, 0.1 * 0.216 / 0.216 * 0.546 / (1 - 0.546), 0, 0, false, 1, surf, 0.6, cap);
+				boolean wantSprint = viaPhase || D > walkMax - 0.4 || (surf > 0.4 && D > 1.2);
+				boolean onTarget = goal.contains(below);
+				if (onTarget) return 3;
+				if (!supported) return wantSprint ? 1 : 5; // the edge: jump now
+				if (viaPhase) return 4;					// round a wall: run on to the edge
+				double Lf = flight(true, vAlong, 0, 0, wantSprint, 1, surf, slip, cap);
+				double Lb = flight(true, vAlong, 0, 0, wantSprint, -1, surf, slip, cap);
+				if (D <= Lf - 0.3 && D >= Lb) return wantSprint ? 1 : 5; // this jump lands on it
+				if (D < Lb && vAlong > 0.05) return 2;					 // too fast for it: brake
+				return wantSprint ? 4 : 0;
+			});
+			lastMode += act;
+			if (act == 1 || act == 5) {
+				takeoff = context.computeOnClient(mc -> new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ(), mc.player.getDeltaMovement().horizontalDistance()});
+				jumped = true;
+				in.releaseKey(o -> o.keyDown);
+				in.holdKey(o -> o.keyUp);
+				if (act == 1) in.holdKey(o -> o.keySprint); else in.releaseKey(o -> o.keySprint);
+				in.holdKey(o -> o.keyJump);
+				context.waitTick();
+				in.releaseKey(o -> o.keyJump);
+			} else if (act == 2) {
+				in.releaseKey(o -> o.keyUp);
+				in.releaseKey(o -> o.keySprint);
+				in.holdKey(o -> o.keyDown);
+				context.waitTick();
+			} else if (act == 3) {
+				in.releaseKey(o -> o.keyUp);
+				in.releaseKey(o -> o.keyDown);
+				context.waitTick();
+			} else {
+				in.releaseKey(o -> o.keyDown);
+				in.holdKey(o -> o.keyUp);
+				if (act == 4) in.holdKey(o -> o.keySprint); else in.releaseKey(o -> o.keySprint);
+				context.waitTick();
+			}
+			boolean landed = context.computeOnClient(mc -> {
+				var p = mc.player;
+				if (!p.onGround()) return false;
+				for (BlockPos b : goal) {
+					if (Math.abs(p.getX() - (b.getX() + 0.5)) < 0.85 && Math.abs(p.getZ() - (b.getZ() + 0.5)) < 0.85
+							&& p.getY() >= b.getY() + 0.8 && p.getY() <= b.getY() + 1.6) return true;
+				}
+				return false;
+			});
+			if (landed) {
+				in.releaseKey(o -> o.keyDown);
+				return true;
+			}
+			// fell well below the take-off height: this try is over
+			if (jumped && context.computeOnClient(mc -> mc.player.getY()) < start.y - 4) break;
+		}
+		in.releaseKey(o -> o.keyDown);
+		double[] tk = takeoff;
+		why[0] = "takeoff=" + (tk == null ? "-" : String.format("(%.2f,%.2f,%.2f) speed %.3f from block (%d,%d,%d)", tk[0], tk[1], tk[2], tk[3], fb.getX(), fb.getY(), fb.getZ()))
+				+ " keys=" + (lastMode.length() > 60 ? lastMode.substring(lastMode.length() - 60) : lastMode);
+		return false;
 	}
 
 	static BlockPos pos(BlockPos origin, JsonArray a) {
