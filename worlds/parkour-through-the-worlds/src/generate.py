@@ -24,7 +24,7 @@ BUILD_Y = 200      # the course floats at this height in any world
 SEED = 26          # the course is the same every time the script runs
 
 ROOT = Path(__file__).resolve().parent.parent
-LAB = "--lab" in sys.argv
+LAB = any(a.startswith("--lab") for a in sys.argv)
 
 DIRS = {"E": (1, 0), "S": (0, 1), "W": (-1, 0), "N": (0, -1)}
 YAW = {"E": -90, "S": 0, "W": 90, "N": 180}
@@ -111,8 +111,9 @@ ZONES = [
 # `needs`: "line" = must be approached at speed in a straight line (one sprint jump in line
 # first), "run" = must be taken off a runway (head-hitters: you can't land under their
 # ceiling, you have to run in under it). The generator adds those approaches.
-def J(id, diff, gap, up, side, land, extra=None, needs=None):
-    return {"id": id, "diff": diff, "gap": gap, "up": up, "side": side, "land": land, "extra": extra, "needs": needs}
+def J(id, diff, gap, up, side, land, extra=None, needs=None, rare=False):
+    return {"id": id, "diff": diff, "gap": gap, "up": up, "side": side, "land": land, "extra": extra, "needs": needs,
+            "rare": rare}
 
 
 JUMPS = [
@@ -145,21 +146,20 @@ JUMPS = [
     J("fence-2", 0.43, 2, 0, 0, "fence"),
     J("block-4-down", 0.46, 4, -1, 0, "block"),
     J("hh-1", 0.48, 1, 0, 0, "block", extra="hh", needs="run"),
-    # hard: posts and rods further out, head-hitters, long drops at an angle
+    # hard: posts and rods further out, long drops at an angle
     J("rod-2", 0.54, 2, 0, 0, "rod"),
-    J("block-4-down-side", 0.57, 4, -1, 1, "block"),
-    J("fence-3", 0.62, 3, 0, 0, "fence", needs="line"),
-    J("block-5-down", 0.66, 5, -1, 0, "block", needs="line"),
-    J("block-3-up", 0.70, 3, 1, 0, "block", needs="line"),
-    # expert: max-distance sprint jumps, jumps around walls, head-hitter long jumps
-    J("block-4", 0.76, 4, 0, 0, "block", needs="line"),
-    J("neo-1", 0.80, 1, 0, 0, "block", extra="neo"),
-    J("rod-3", 0.83, 3, 0, 0, "rod", needs="line"),
-    J("neo-2", 0.92, 2, 0, 0, "block", extra="neo"),
-    J("block-4-side", 0.95, 4, 0, 1, "block", needs="line"),
-    J("block-5-down-side", 0.97, 5, -1, 1, "block", needs="line"),
+    J("block-4-down-side", 0.58, 4, -1, 1, "block"),
+    J("block-3-up", 0.68, 3, 1, 0, "block", needs="line"),
+    # expert: jumps around walls, the longest post and rod jumps, and the 4-block gap (you have
+    # to take off from the very last sliver of the block: it's rare, near the end)
+    J("fence-3", 0.78, 3, 0, 0, "fence", needs="line"),
+    J("neo-1", 0.82, 1, 0, 0, "block", extra="neo", needs="plat"),
+    J("rod-3", 0.86, 3, 0, 0, "rod", needs="line"),
+    J("neo-2", 0.91, 2, 0, 0, "block", extra="neo", needs="plat"),
+    J("block-4", 0.97, 4, 0, 0, "block", needs="line", rare=True),
 ]
-APPROACH = {"line": J("approach", 0.0, 2, 0, 0, "block"), "run": J("approach", 0.0, 1, 0, 0, "run:5")}
+APPROACH = {"line": J("approach", 0.0, 2, 0, 0, "block"), "run": J("approach", 0.0, 1, 0, 0, "run:5"),
+            "plat": J("approach", 0.0, 1, 0, 0, "plat")}
 
 
 class Course:
@@ -174,10 +174,20 @@ class Course:
         self.cps = []         # checkpoint titles, by id
         self.solid_ok = set() # cells a flight path may pass next to (walls/ceilings it's meant to dodge)
         self.flights = []     # (from, to) for the clearance check
+        self.route = []       # (pos, section, zone index, heading) after each jump
+        self.scenery = 0
+        self.ornaments = set()
+        self.views = []
 
     def put(self, x, y, z, block):
         self.blocks[(x, y, z)] = block
         self.section[(x, y, z)] = self.sec
+
+    def ornament(self, x, y, z, block):
+        """Decoration that's part of the course (posts, arches): removed if it's in anyone's way."""
+        if (x, y, z) not in self.blocks:
+            self.put(x, y, z, block)
+            self.ornaments.add((x, y, z))
 
     def node(self, blocks, kind, tpl="", entry=None, via=None):
         n = {"blocks": [list(b) for b in blocks], "entry": list(entry or blocks[0]), "kind": kind, "tpl": tpl}
@@ -271,6 +281,7 @@ class Walker:
             c.node([near], kind, tpl, via=via)
             self.pos = near
         c.flights.append((start, near, j["extra"]))
+        c.route.append((self.pos, c.sec, ZONES.index(zone), self.heading))
         self.last = j
 
     def decorate(self, n):
@@ -284,7 +295,7 @@ class Walker:
         self.c.decor.setdefault(add(base, (0, 1, 0)), (self.zone["light"], self.c.sec))
 
 
-def checkpoint(c, w, cp_id, final=False, title="", sign=("", "", "", "")):
+def checkpoint(c, w, cp_id, final=False, title="", sign=("", "", "", ""), gateway=False):
     """A 5x5 pad (7x7 gold for the finish) two blocks ahead; you leave from its far edge."""
     f, r = w.frame()
     size = 7 if final else CP_SIZE
@@ -294,6 +305,25 @@ def checkpoint(c, w, cp_id, final=False, title="", sign=("", "", "", "")):
     for p in pad:
         c.put(*p, "gold_block" if final else w.zone["pad"])
     c.put(*centre, "diamond_block" if final else "emerald_block")
+    # lantern posts just outside the corners; a gateway arch where a new world starts
+    zone = w.zone
+    out = hs + 1
+    for a in (-out, out):
+        for b in (-out, out):
+            post = add(centre, mul(f, a), mul(r, b))
+            height = 5 if gateway or final else 2
+            for dy in range(1, height + 1):
+                c.ornament(*add(post, (0, dy, 0)), zone["wall"] if gateway or final else zone["fence"])
+            c.ornament(*add(post, (0, height + 1, 0)), zone["light"] if zone["light"] not in ("end_rod", "glow_lichen[down=true]") else "lantern")
+    if gateway or final:
+        back = add(centre, mul(f, -9), mul(r, 5), (0, 6, 0))
+        c.views.append([*back, YAW[w.heading] - 25, 22, zone["name"]])
+        for b in (-out, out):          # beams along both sides
+            for a in range(-out, out + 1):
+                c.ornament(*add(centre, mul(f, a), mul(r, b), (0, 5, 0)), zone["wall"])
+        for b in range(-out + 1, out):  # and across the way out, high above your head
+            c.ornament(*add(centre, mul(f, out), mul(r, b), (0, 5, 0)), zone["block"] if zone["block"] != "grass_block" else zone["alt"])
+            c.ornament(*add(centre, mul(f, -out), mul(r, b), (0, 5, 0)), zone["block"] if zone["block"] != "grass_block" else zone["alt"])
     yaw = YAW[w.heading]
     x, y, z = centre
     c.markers.append(("finish" if final else "cp", 99 if final else cp_id, x, y + 1, z, yaw, None, c.sec))
@@ -340,6 +370,8 @@ def approached(last, needs):
         return False
     if needs == "run":
         return last["land"].startswith(("run", "ice"))
+    if needs == "plat":
+        return last["land"] == "plat"
     return last["side"] == 0 and last["gap"] >= 2 and not last["land"].startswith(("ladder", "vine")) \
         and last["extra"] is None
 
@@ -360,7 +392,7 @@ def pick(rng, target, recent, y_off):
             pool.append((d, j))
     if not pool:
         return min(JUMPS, key=lambda j: abs(j["diff"] - target))
-    weights = [1.0 / (0.02 + d) for d, _ in pool]
+    weights = [(0.25 if j["rare"] else 1.0) / (0.02 + d) for d, j in pool]
     return rng.choices([j for _, j in pool], weights)[0]
 
 
@@ -416,7 +448,7 @@ def build_course(lab=False):
             sign = ([f"Checkpoint {cp_id}", "Next world:", nz["name"], ""] if new_zone
                     else [f"Checkpoint {cp_id}", nz["name"], "", ""])
             w.zone = nz
-            checkpoint(c, w, cp_id, title=title, sign=sign)
+            checkpoint(c, w, cp_id, title=title, sign=sign, gateway=new_zone)
             c.sec += 1
             since_cp = 0
     checkpoint(c, w, 99, final=True, title="", sign=("FINISH", "Well done!", "", ""))
@@ -425,9 +457,13 @@ def build_course(lab=False):
 
 
 def lab_plan():
-    """Every catalogue jump, three ways: from a platform, after a sprint jump in line, off a runway."""
+    """Every catalogue jump, three ways: from a platform, after a sprint jump in line, off a runway.
+    `--lab=id,id` tests just those jumps."""
+    only = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--lab=")), None)
     plan = []
     for j in JUMPS:
+        if only and j["id"] not in only:
+            continue
         for how in ("plat", "line", "run"):
             plan.append((j, how))
     return plan
@@ -496,6 +532,15 @@ def finish_course(c):
                 q = (round(px), py + dy, round(pz))
                 if q in c.blocks and q not in c.solid_ok and not c.blocks[q].startswith(attached):
                     bad.append(("flight", a, q, c.blocks[q]))
+    # ornaments in the way go; anything else in the way is a bug
+    for _, _, q, _ in bad:
+        if q in c.ornaments:  # take the whole post or arch column, not just the cell in the way
+            for dy in range(-7, 8):
+                o = (q[0], q[1] + dy, q[2])
+                if o in c.ornaments:
+                    c.blocks.pop(o, None)
+                    c.section.pop(o, None)
+    bad = [x for x in bad if x[2] not in c.ornaments]
     if bad:
         raise SystemExit(f"blocked head room: {bad[:5]} ({len(bad)} in all)")
     # fall height for each section: 3 below its lowest block
@@ -508,6 +553,316 @@ def finish_course(c):
             return lowest - 60  # the lab bot retries a missed jump itself
         return min(low.get(s, y), low.get(s + 1, y) if kind != "finish" else y) - 3
     c.markers = [(k, i, x, y, z, yaw, floor(k, s, y), s) for (k, i, x, y, z, yaw, _, s) in c.markers]
+    if not LAB:
+        c.scenery = add_scenery(c, low)
+
+
+# --- Scenery -------------------------------------------------------------------------------
+# Floating islands off to the sides of the route and below it, themed for each world. They're
+# kept out of reach: nothing within REACH blocks of the route (sideways) unless it's below the
+# fall line, so a falling player is sent back before landing on scenery, and nobody can use an
+# island as a shortcut.
+REACH = 8
+
+
+def _h(*v):
+    """A repeatable pseudo-random number in [0, 1) from integers."""
+    n = 0
+    for x in v:
+        n = (n * 1000003 + int(x) * 7919 + 12345) & 0xFFFFFFFF
+    n ^= n >> 13
+    n = (n * 0x5BD1E995) & 0xFFFFFFFF
+    n ^= n >> 15
+    return (n & 0xFFFFFF) / 0x1000000
+
+
+LEAF = "[persistent=true]"
+SCENES = {
+    # name: (top, body, underside, features)
+    "Plains": ("grass_block", "dirt", "stone", ["tree:oak_log:oak_leaves", "flowers:poppy,dandelion,oxeye_daisy,cornflower,short_grass"]),
+    "Flower Forest": ("grass_block", "dirt", "stone", ["tree:birch_log:birch_leaves",
+                      "flowers:allium,azure_bluet,red_tulip,orange_tulip,pink_tulip,lily_of_the_valley,cornflower,blue_orchid"]),
+    "Cherry Grove": ("grass_block", "dirt", "stone", ["tree:cherry_log:cherry_leaves", "flowers:pink_petals,pink_petals,short_grass"]),
+    "Savanna": ("grass_block", "coarse_dirt", "stone", ["flattree:acacia_log:acacia_leaves", "flowers:short_grass,short_grass,dead_bush"]),
+    "Desert": ("sand", "sandstone", "sandstone", ["cactus", "flowers:dead_bush", "pillar:cut_sandstone:chiseled_sandstone"]),
+    "Badlands": ("red_sand", "terracotta", "orange_terracotta", ["mesa", "flowers:dead_bush"]),
+    "Jungle": ("grass_block", "dirt", "mossy_cobblestone", ["bigtree:jungle_log:jungle_leaves", "flowers:fern,short_grass,melon"]),
+    "Swamp": ("mud", "packed_mud", "mud_bricks", ["tree:mangrove_log:mangrove_leaves", "flowers:moss_carpet,blue_orchid,brown_mushroom"]),
+    "Mushroom Island": ("mycelium", "dirt", "stone", ["mushroom:red_mushroom_block", "mushroom:brown_mushroom_block",
+                        "flowers:red_mushroom,brown_mushroom"]),
+    "Ocean": ("sand", "prismarine", "dark_prismarine", ["pillar:prismarine_bricks:sea_lantern",
+              "flowers:dead_tube_coral,dead_brain_coral,dead_fire_coral,sea_pickle"]),
+    "Snowy Taiga": ("snow_block", "dirt", "stone", ["spruce", "flowers:sweet_berry_bush[age=3],fern"]),
+    "Ice Spikes": ("snow_block", "packed_ice", "packed_ice", ["spike:packed_ice", "spike:blue_ice"]),
+    "Mountain Peaks": ("snow_block", "stone", "andesite", ["peak", "flowers:snow"]),
+    "Lush Caves": ("moss_block", "clay", "stone", ["tree:oak_log:flowering_azalea_leaves", "flowers:azalea,moss_carpet,short_grass",
+                   "hang:cave_vines[berries=true]"]),
+    "Dripstone Caves": ("dripstone_block", "dripstone_block", "tuff", ["stalagmite", "hang:pointed_dripstone"]),
+    "Mineshaft": ("cobblestone", "stone", "andesite", ["frame", "flowers:rail,cobweb"]),
+    "Deep Dark": ("sculk", "deepslate", "cobbled_deepslate", ["pillar:deepslate_bricks:soul_lantern", "flowers:sculk_sensor,sculk_vein[down=true]"]),
+    "Stronghold": ("stone_bricks", "stone", "cobblestone", ["ruin:stone_bricks:mossy_stone_bricks", "flowers:cobweb"]),
+    "Nether Wastes": ("netherrack", "netherrack", "netherrack", ["pillar:nether_bricks:glowstone", "flowers:fire,nether_quartz_ore",
+                      "hang:glowstone"]),
+    "Crimson Forest": ("crimson_nylium", "netherrack", "netherrack", ["fungus:crimson_stem:nether_wart_block",
+                       "flowers:crimson_roots,crimson_fungus", "hang:weeping_vines"]),
+    "Warped Forest": ("warped_nylium", "netherrack", "netherrack", ["fungus:warped_stem:warped_wart_block",
+                      "flowers:warped_roots,nether_sprouts,twisting_vines"]),
+    "Basalt Deltas": ("blackstone", "basalt", "basalt", ["columns", "flowers:magma_block"]),
+    "Bastion": ("polished_blackstone", "blackstone", "blackstone", ["ruin:polished_blackstone_bricks:gilded_blackstone",
+                "flowers:chain", "hang:chain"]),
+    "The End": ("end_stone", "end_stone", "end_stone", ["chorus", "pillar:obsidian:end_rod"]),
+}
+# blocks that hang from the block above them (placed top down), and other attached blocks
+HANGING_BLOCKS = ("cave_vines", "weeping_vines", "pointed_dripstone[vertical_direction=down", "chain", "lantern[hanging=true]")
+PLANTS = ("poppy", "dandelion", "oxeye_daisy", "cornflower", "short_grass", "allium", "azure_bluet", "red_tulip", "orange_tulip",
+          "pink_tulip", "lily_of_the_valley", "blue_orchid", "pink_petals", "dead_bush", "fern", "moss_carpet", "brown_mushroom",
+          "red_mushroom", "dead_tube_coral", "dead_brain_coral", "dead_fire_coral", "sea_pickle", "sweet_berry_bush", "snow",
+          "azalea", "rail", "cobweb", "sculk_sensor", "sculk_vein", "fire", "crimson_roots", "crimson_fungus", "warped_roots",
+          "nether_sprouts", "twisting_vines", "cactus", "chorus", "pointed_dripstone")
+
+
+class Scene:
+    def __init__(self):
+        self.blocks = {}  # (x, y, z) -> (block, build section)
+        self.sec = 0
+
+    def set(self, p, b, keep=True):
+        if keep and p in self.blocks:
+            return
+        self.blocks[p] = (b, self.sec)
+
+
+def island(s, cx, cy, cz, radius, theme, seed):
+    top, body, under, features = theme
+    depth = max(3, int(radius * 1.2))
+    surface = []
+    for x in range(cx - radius, cx + radius + 1):
+        for z in range(cz - radius, cz + radius + 1):
+            d = math.hypot(x - cx, z - cz) + _h(seed, x, z) * 0.9
+            if d > radius:
+                continue
+            # how deep the island goes under this column: deepest in the middle
+            col = int(depth * (1 - d / (radius + 1)) ** 0.8 + _h(seed, z, x) * 2)
+            s.set((x, cy, z), top, keep=False)
+            for k in range(1, col + 1):
+                s.set((x, cy - k, z), under if k > col * 0.55 else body, keep=False)
+            surface.append(((x, cy, z), d, col))
+    # features on top
+    for n, feat in enumerate(features):
+        kind, *args = feat.split(":")
+        r = _h(seed, n, 99)
+        inner = [p for p, d, _ in surface if d < radius - 1.5]
+        if not inner:
+            continue
+        spot = inner[int(r * len(inner))]
+        x, y, z = spot
+        if kind == "flowers":
+            opts = args[0].split(",")
+            for p, d, _ in surface:
+                if d < radius - 0.5 and _h(seed, p[0], p[2], 7) < 0.33 and (p[0], p[1] + 1, p[2]) not in s.blocks:
+                    s.set((p[0], p[1] + 1, p[2]), opts[int(_h(seed, p[2], p[0], 3) * len(opts))])
+        elif kind == "hang":
+            for p, d, col in surface:
+                if d < radius - 1 and _h(seed, p[0], p[2], 11) < 0.25:
+                    length = 2 + int(_h(seed, p[0], p[2], 5) * 4)
+                    for k in range(length):
+                        yy = y - col - 1 - k
+                        b = args[0]
+                        if b == "pointed_dripstone":
+                            thick = "tip" if k == length - 1 else "frustum" if k == length - 2 else "middle"
+                            b = f"pointed_dripstone[vertical_direction=down,thickness={thick}]"
+                        elif b == "cave_vines[berries=true]":
+                            b = "cave_vines[berries=true]" if k == length - 1 else "cave_vines_plant[berries=true]"
+                        elif b == "weeping_vines":
+                            b = "weeping_vines" if k == length - 1 else "weeping_vines_plant"
+                        elif b == "glowstone":
+                            if k > 1:
+                                break
+                            b = "glowstone_hang"
+                        s.set((p[0], yy, p[2]), b)
+        else:
+            for k in range(1 + (radius >= 6)):
+                q = inner[int(_h(seed, n, k, 5) * len(inner))]
+                structure(s, q, kind, args, seed + k)
+
+
+def structure(s, base, kind, args, seed):
+    x, y, z = base
+    y += 1
+    if kind in ("tree", "bigtree", "flattree"):
+        log, leaves = args
+        h = 4 + int(_h(seed, 1) * 3) + (4 if kind == "bigtree" else 0)
+        for k in range(h):
+            s.set((x, y + k, z), log, keep=False)
+        r = 3 if kind == "bigtree" else 2
+        cy = y + h - (1 if kind != "flattree" else 0)
+        for dx in range(-r - 1, r + 2):
+            for dz in range(-r - 1, r + 2):
+                for dy in range(-1, 3 if kind != "flattree" else 1):
+                    if math.hypot(dx, dz, dy * 1.4) <= r + 0.5 + _h(seed, dx, dz, dy) * 0.6:
+                        s.set((x + dx, cy + dy, z + dz), leaves + LEAF)
+    elif kind == "spruce":
+        h = 7 + int(_h(seed) * 4)
+        for k in range(h):
+            s.set((x, y + k, z), "spruce_log", keep=False)
+        for k in range(2, h + 1):
+            r = max(0, int((h - k) / 2.5)) + (k % 2)
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    if abs(dx) + abs(dz) <= r + 0.5:
+                        s.set((x + dx, y + k, z + dz), "spruce_leaves" + LEAF)
+        s.set((x, y + h + 1, z), "snow")
+    elif kind == "mushroom":
+        cap = args[0]
+        h = 4 + int(_h(seed) * 3)
+        for k in range(h):
+            s.set((x, y + k, z), "mushroom_stem", keep=False)
+        r = 3 if cap.startswith("brown") else 2
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                if abs(dx) == r and abs(dz) == r:
+                    continue
+                s.set((x + dx, y + h, z + dz), cap)
+                if cap.startswith("red") and (abs(dx) == r or abs(dz) == r):
+                    for dy in (1, 2):
+                        s.set((x + dx, y + h - dy, z + dz), cap)
+    elif kind == "cactus":
+        for k in range(2 + int(_h(seed) * 3)):
+            s.set((x, y + k, z), "cactus", keep=False)
+    elif kind in ("pillar", "ruin"):
+        b, cap = args
+        h = 3 + int(_h(seed) * 5)
+        if kind == "pillar":
+            for k in range(h):
+                s.set((x, y + k, z), b, keep=False)
+            s.set((x, y + h, z), cap, keep=False)
+        else:
+            # a broken wall with an arch
+            for dx in range(-2, 3):
+                for k in range(h - abs(dx)):
+                    if dx in (-1, 0, 1) and k < 2:
+                        continue
+                    s.set((x + dx, y + k, z), cap if _h(seed, dx, k) < 0.3 else b, keep=False)
+    elif kind == "mesa":
+        bands = ["terracotta", "orange_terracotta", "yellow_terracotta", "white_terracotta", "red_terracotta", "brown_terracotta"]
+        h = 6 + int(_h(seed) * 6)
+        for k in range(h):
+            r = 2 if k < h - 2 else 1
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    s.set((x + dx, y + k, z + dz), bands[(k + seed) % len(bands)], keep=False)
+    elif kind == "spike":
+        b = args[0]
+        h = 8 + int(_h(seed) * 10)
+        for k in range(h):
+            r = 1 if k < h * 0.4 else 0
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    if abs(dx) + abs(dz) <= r:
+                        s.set((x + dx, y + k, z + dz), b, keep=False)
+    elif kind == "peak":
+        h = 7 + int(_h(seed) * 6)
+        for k in range(h):
+            r = int((h - k) / 2.5)
+            for dx in range(-r, r + 1):
+                for dz in range(-r, r + 1):
+                    if abs(dx) + abs(dz) <= r + 0.5:
+                        top = k >= h - 3 or abs(dx) + abs(dz) >= r
+                        s.set((x + dx, y + k, z + dz), "snow_block" if top and k > h * 0.5 else "calcite" if top else "stone", keep=False)
+    elif kind == "stalagmite":
+        h = 2 + int(_h(seed) * 4)
+        for k in range(h):
+            thick = "tip" if k == h - 1 else "frustum" if k == h - 2 else "middle" if k else "base"
+            s.set((x, y + k, z), f"pointed_dripstone[vertical_direction=up,thickness={thick}]", keep=False)
+    elif kind == "frame":
+        for dy in range(4):
+            s.set((x - 2, y + dy, z), "oak_log", keep=False)
+            s.set((x + 2, y + dy, z), "oak_log", keep=False)
+        for dx in range(-2, 3):
+            s.set((x + dx, y + 4, z), "oak_planks", keep=False)
+        s.set((x, y + 3, z), "lantern[hanging=true]", keep=False)
+    elif kind == "fungus":
+        stem, wart = args
+        h = 5 + int(_h(seed) * 4)
+        for k in range(h):
+            s.set((x, y + k, z), stem, keep=False)
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                for dy in range(-2, 2):
+                    if math.hypot(dx, dz, dy * 1.2) <= 2.6:
+                        s.set((x + dx, y + h + dy, z + dz), "shroomlight" if _h(seed, dx, dz, dy) < 0.12 else wart)
+    elif kind == "columns":
+        for k in range(3):
+            cx, cz = x + int(_h(seed, k) * 5) - 2, z + int(_h(seed, k, 1) * 5) - 2
+            for dy in range(3 + int(_h(seed, k, 2) * 7)):
+                s.set((cx, y + dy, cz), "basalt[axis=y]", keep=False)
+    elif kind == "chorus":
+        for k in range(2):
+            cx, cz = x + int(_h(seed, k) * 3) - 1, z + int(_h(seed, k, 1) * 3) - 1
+            h = 3 + int(_h(seed, k, 2) * 4)
+            for dy in range(h):
+                s.set((cx, y + dy, cz), "chorus_plant[up=true,down=true]", keep=False)
+            s.set((cx, y + h, cz), "chorus_flower", keep=False)
+
+
+def add_scenery(c, low):
+    """Islands along the route: small ones beside it, big ones below it and between the rows,
+    themed by world. Each island is checked whole: it must be out of reach of the route, or
+    below the fall line there; if not it's moved lower, or left out."""
+    floor_near = {}
+    for p, s in c.section.items():
+        fl = low.get(s, p[1]) - 3
+        for dx in range(-REACH, REACH + 1):
+            for dz in range(-REACH, REACH + 1):
+                k = (p[0] + dx, p[2] + dz)
+                if fl < floor_near.get(k, 10 ** 9):
+                    floor_near[k] = fl
+    placed = {}
+
+    def fits(blocks):
+        for q in blocks:
+            if q in c.blocks or q in placed:
+                return False
+            fl = floor_near.get((q[0], q[2]))
+            if fl is not None and q[1] >= fl - 2:
+                return False
+        return True
+
+    def try_island(sec, cx, cy, cz, radius, theme, seed):
+        for drop in (0, 10, 20):
+            s = Scene()
+            s.sec = sec
+            island(s, cx, cy - drop, cz, radius, theme, seed)
+            if fits(s.blocks):
+                placed.update(s.blocks)
+                return True
+        return False
+
+    for n, (pos, sec, zi, heading) in enumerate(c.route):
+        theme = SCENES[ZONES[zi]["name"]]
+        fx, fz = DIRS[heading]
+        rx, rz = -fz, fx
+        if n % 4 == 0:
+            # beside the route, just out of reach, a little lower than it
+            side = 1 if (n // 4) % 2 else -1
+            radius = 3 + int(_h(n, 4) * 3)
+            d = REACH + radius + 2 + int(_h(n, 2) * 6)
+            try_island(sec, pos[0] + rx * side * d, pos[1] - 2 - int(_h(n, 3) * 6), pos[2] + rz * side * d, radius, theme, n)
+        if n % 10 == 5:
+            # a big one below the route
+            off = int(_h(n, 5) * 10) - 5
+            try_island(sec, pos[0] + rx * off, low.get(sec, pos[1]) - 12 - int(_h(n, 6) * 8), pos[2] + rz * off,
+                       6 + int(_h(n, 7) * 4), theme, n + 7)
+        if n % 14 == 9 and heading in ("E", "W"):
+            # a large one out in the space between this row and the next, lower down
+            d = ROW_GAP // 2 + int(_h(n, 8) * 6) - 3
+            try_island(sec, pos[0], pos[1] - 10 - int(_h(n, 9) * 10), pos[2] + d, 8 + int(_h(n, 10) * 4), theme, n + 13)
+    added = 0
+    for p, (b, sec) in placed.items():
+        c.blocks[p] = "glowstone" if b == "glowstone_hang" else b
+        c.section[p] = sec
+        added += 1
+    return added
 
 
 def sign_cmd(x, y, z, facing, lines):
@@ -574,10 +929,13 @@ def functions(c):
         f[f"build_s{s}_go"] = [f"execute at @e[type=marker,tag={NS}_origin,limit=1] run function {NS}:build_s{s}_blocks",
                                f"execute at @e[type=marker,tag={NS}_origin,limit=1] run forceload remove ~{box[0]} ~{box[1]} ~{box[2]} ~{box[3]}",
                                nxt]
-        lines = [f"setblock ~{x} ~{y} ~{z} {b}" for (x, y, z), b in sorted(items, key=lambda kv: (kv[0][1], kv[0]))
-                 if not b.startswith(attached)]
-        # attached blocks last, so their supports exist
-        lines += [f"setblock ~{x} ~{y} ~{z} {b}" for (x, y, z), b in items if b.startswith(attached)]
+        def rank(b):
+            if b.startswith(HANGING_BLOCKS):
+                return 2
+            return 1 if b.startswith(attached) or b.startswith(PLANTS) else 0
+        order = sorted(items, key=lambda kv: (rank(kv[1]), -kv[0][1] if rank(kv[1]) == 2 else kv[0][1], kv[0]))
+        # solid blocks bottom up, then what stands on them, then what hangs (top down)
+        lines = [f"setblock ~{x} ~{y} ~{z} {b}" for (x, y, z), b in order]
         lines += [sign_cmd(*sg[:5]) for sg in c.signs if sg[5] == s]
         for kind, i, x, y, z, yaw, floor, ms in c.markers:
             if ms != s:
@@ -663,6 +1021,8 @@ def functions(c):
         "# fell below this section: back to the checkpoint",
         f"execute store result score @s {NS}_y run data get entity @s Pos[1]",
         f"execute if score @s {NS}_y < @s {NS}_floor run return run function {NS}:fall",
+        "# never hungry on the course: you can't sprint with less than 3 food bars",
+        "effect give @s saturation 1 0 true",
         f"execute if score @s {NS}_run matches 1 run scoreboard players add @s {NS}_time 1",
         f"execute if score @s {NS}_run matches 1 run function {NS}:hud",
         f"execute if score @s {NS}_run matches 1 if entity @e[type=marker,tag={NS}_finish,distance=..3.5] run function {NS}:finish",
@@ -815,6 +1175,8 @@ def build():
     path_out.write_text(json.dumps({
         "nodes": c.nodes,
         "markers": [{"kind": m[0], "id": m[1], "pos": list(m[2:5]), "floor": m[6]} for m in c.markers],
+        # viewpoints for screenshots: behind and above each world's gateway, looking along the way on
+        "views": c.views,
     }))
     jumps = sum(1 for n in c.nodes if n["kind"] not in ("top", "cp", "finish", "lobby"))
     biggest = max(len(v) for k, v in funcs.items())
