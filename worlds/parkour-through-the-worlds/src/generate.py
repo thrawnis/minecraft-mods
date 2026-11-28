@@ -30,7 +30,7 @@ DIRS = {"E": (1, 0), "S": (0, 1), "W": (-1, 0), "N": (0, -1)}
 YAW = {"E": -90, "S": 0, "W": 90, "N": 180}
 FACING = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
 
-TOTAL_JUMPS = 800
+TOTAL_JUMPS = 700  # plus the run-ups the hard jumps need: about 900 jumps in all
 CP_EVERY = 16       # a checkpoint pad after every 16 jumps
 CP_SIZE = 5         # checkpoint pads are 5x5
 LOBBY = 7           # start platform is 7x7
@@ -149,14 +149,14 @@ JUMPS = [
     # hard: posts and rods further out, long drops at an angle
     J("rod-2", 0.54, 2, 0, 0, "rod"),
     J("block-4-down-side", 0.58, 4, -1, 1, "block"),
-    J("block-3-up", 0.68, 3, 1, 0, "block", needs="line"),
+    J("block-3-up", 0.68, 3, 1, 0, "block", needs="run"),
     # expert: jumps around walls, the longest post and rod jumps, and the 4-block gap (you have
     # to take off from the very last sliver of the block: it's rare, near the end)
-    J("fence-3", 0.78, 3, 0, 0, "fence", needs="line"),
+    J("fence-3", 0.78, 3, 0, 0, "fence", needs="run"),
     J("neo-1", 0.82, 1, 0, 0, "block", extra="neo", needs="plat"),
     J("rod-3", 0.86, 3, 0, 0, "rod", needs="line"),
     J("neo-2", 0.91, 2, 0, 0, "block", extra="neo", needs="plat"),
-    J("block-4", 0.97, 4, 0, 0, "block", needs="line", rare=True),
+    J("block-4", 0.97, 4, 0, 0, "block", needs="run", rare=True),
 ]
 APPROACH = {"line": J("approach", 0.0, 2, 0, 0, "block"), "run": J("approach", 0.0, 1, 0, 0, "run:5"),
             "plat": J("approach", 0.0, 1, 0, 0, "plat")}
