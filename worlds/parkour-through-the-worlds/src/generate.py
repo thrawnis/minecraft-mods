@@ -412,12 +412,13 @@ def build_course(lab=False):
     track = Track(h)
     if lab:
         return build_lab(c, w, track)
-    per_zone = TOTAL_JUMPS / len(ZONES)
+    n_sec = math.ceil(TOTAL_JUMPS / CP_EVERY)
+    zone_of = lambda sec: min(len(ZONES) - 1, sec * len(ZONES) // n_sec)  # worlds change at checkpoints
     recent = []
     since_cp, cp_id = 0, 0
     i = 0
     while i < TOTAL_JUMPS:
-        zi = min(len(ZONES) - 1, int(i / per_zone))
+        zi = zone_of(c.sec)
         w.zone = ZONES[zi]
         heading, off = track.heading_for(w.pos)
         turned = heading != w.heading
@@ -441,7 +442,7 @@ def build_course(lab=False):
             w.decorate(i)
         if since_cp >= CP_EVERY and i < TOTAL_JUMPS:
             cp_id += 1
-            nzi = min(len(ZONES) - 1, int(i / per_zone))
+            nzi = zone_of(c.sec + 1)
             nz = ZONES[nzi]
             new_zone = nzi != zi
             title = f"next: {nz['name']}" if new_zone else f"{nz['name']}"
@@ -609,11 +610,11 @@ SCENES = {
                       "flowers:warped_roots,nether_sprouts,twisting_vines"]),
     "Basalt Deltas": ("blackstone", "basalt", "basalt", ["columns", "flowers:magma_block"]),
     "Bastion": ("polished_blackstone", "blackstone", "blackstone", ["ruin:polished_blackstone_bricks:gilded_blackstone",
-                "flowers:chain", "hang:chain"]),
+                "flowers:iron_chain", "hang:iron_chain"]),
     "The End": ("end_stone", "end_stone", "end_stone", ["chorus", "pillar:obsidian:end_rod"]),
 }
 # blocks that hang from the block above them (placed top down), and other attached blocks
-HANGING_BLOCKS = ("cave_vines", "weeping_vines", "pointed_dripstone[vertical_direction=down", "chain", "lantern[hanging=true]")
+HANGING_BLOCKS = ("cave_vines", "weeping_vines", "pointed_dripstone[vertical_direction=down", "iron_chain", "lantern[hanging=true]")
 PLANTS = ("poppy", "dandelion", "oxeye_daisy", "cornflower", "short_grass", "allium", "azure_bluet", "red_tulip", "orange_tulip",
           "pink_tulip", "lily_of_the_valley", "blue_orchid", "pink_petals", "dead_bush", "fern", "moss_carpet", "brown_mushroom",
           "red_mushroom", "dead_tube_coral", "dead_brain_coral", "dead_fire_coral", "sea_pickle", "sweet_berry_bush", "snow",
