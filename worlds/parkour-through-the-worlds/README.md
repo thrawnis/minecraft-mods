@@ -8,7 +8,7 @@ A huge sky-high parkour course through **24 themed worlds**, from the Plains to 
 | Desert, Badlands, Jungle, Swamp, Mushroom Island | Easy to medium | 3-block sprint jumps, vines, runways, sideways jumps |
 | Ocean, Snowy Taiga, Ice Spikes, Mountain Peaks, Lush Caves | Medium | Ladders, fence posts, blue-ice runways, 4-block drops |
 | Dripstone Caves, Mineshaft, Deep Dark, Stronghold, Nether Wastes | Hard | Thin rods, a low ceiling over your head (head-hitter), long drops at an angle |
-| Crimson Forest, Warped Forest, Basalt Deltas, Bastion, The End | Expert | 3-up-1 jumps, 3-block jumps onto posts and rods, jumps around walls (neo), the 4-block gap |
+| Crimson Forest, Warped Forest, Basalt Deltas, Bastion, The End | Expert | 3-up-1 jumps, long jumps down onto posts, 3-block rod jumps, rods one block up, jumps around walls (neo) |
 
 About **900 jumps and 43 checkpoints**. Expect several hours, so play it over a few sessions. Your checkpoint is saved, so you can leave and come back.
 
@@ -96,7 +96,7 @@ Build the course only once per world. Running `/function ptw:build` again rebuil
 | 3-up-1 | A block 3 away and 1 higher, after a runway | Full sprint down the runway, jump from the last block |
 | Post / rod | A fence post, wall or thin rod to land on | Aim for the middle; tap **S** (back) just before you land if you're going to overshoot |
 | Neo | A wall straight ahead, the landing right behind it | Jump towards the open end of the wall and curve round it in the air |
-| 4-block gap | 4 blocks of air, after a runway | Full sprint, and jump on the very last moment before you'd fall off the edge. It's the hardest jump in the course: expect a few tries |
+| Rod one up | A thin rod 2 away and 1 higher | Sprint, jump from the edge, and land in the middle of the rod; the hardest jumps in the course, with the 2-block neo |
 
 **Your items** (select the slot, then right-click):
 
@@ -166,7 +166,7 @@ On Linux without a screen, put `xvfb-run -a` in front.
 
 - **2.0.0**: A whole new, much bigger course.
   - **24 worlds and about 900 jumps** (was 8 and about 100), with 43 checkpoints.
-  - **Difficulty rises slowly and steadily:** every jump comes from a rated catalogue, following a smooth curve from easy platform hops to expert jumps (3-up-1, neo jumps round walls, 3-block post and rod jumps, the 4-block gap).
+  - **Difficulty rises slowly and steadily:** every jump comes from a rated catalogue, following a smooth curve from easy platform hops to expert jumps (3-up-1, neo jumps round walls, long post and rod jumps, rods one block up).
   - **Scenery:** themed floating islands beside and below the course, a gateway arch at each new world, and lantern posts at every checkpoint.
   - **No hunger on the course,** so you can always sprint.
   - The datapack builds the course one section at a time.
