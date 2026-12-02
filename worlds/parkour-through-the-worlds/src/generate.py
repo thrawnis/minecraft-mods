@@ -150,13 +150,12 @@ JUMPS = [
     J("rod-2", 0.54, 2, 0, 0, "rod"),
     J("block-4-down-side", 0.58, 4, -1, 1, "block"),
     J("block-3-up", 0.68, 3, 1, 0, "block", needs="run"),
-    # expert: jumps around walls, the longest post and rod jumps, and the 4-block gap (you have
-    # to take off from the very last sliver of the block: it's rare, near the end)
-    J("fence-3", 0.78, 3, 0, 0, "fence", needs="run"),
+    # expert: jumps around walls, the longest post and rod jumps, and a rod one block up
+    J("fence-3-down", 0.76, 3, -1, 0, "fence", needs="run"),
     J("neo-1", 0.82, 1, 0, 0, "block", extra="neo", needs="plat"),
     J("rod-3", 0.86, 3, 0, 0, "rod", needs="line"),
-    J("neo-2", 0.91, 2, 0, 0, "block", extra="neo", needs="plat"),
-    J("block-4", 0.97, 4, 0, 0, "block", needs="run", rare=True),
+    J("rod-2-up", 0.92, 2, 1, 0, "rod"),
+    J("neo-2", 0.97, 2, 0, 0, "block", extra="neo", needs="plat"),
 ]
 APPROACH = {"line": J("approach", 0.0, 2, 0, 0, "block"), "run": J("approach", 0.0, 1, 0, 0, "run:5"),
             "plat": J("approach", 0.0, 1, 0, 0, "plat")}
