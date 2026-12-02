@@ -10,7 +10,7 @@ A huge sky-high parkour course through **24 themed worlds**, from the Plains to 
 | Dripstone Caves, Mineshaft, Deep Dark, Stronghold, Nether Wastes | Hard | Thin rods, a low ceiling over your head (head-hitter), long drops at an angle |
 | Crimson Forest, Warped Forest, Basalt Deltas, Bastion, The End | Expert | 3-up-1 jumps, long jumps down onto posts, 3-block rod jumps, rods one block up, jumps around walls (neo) |
 
-About **900 jumps and 43 checkpoints**. Expect several hours, so play it over a few sessions. Your checkpoint is saved, so you can leave and come back.
+Nearly **1,000 jumps and 43 checkpoints**. Expect several hours, so play it over a few sessions. Your checkpoint is saved, so you can leave and come back.
 
 **Scenery:** every world has its own floating islands beside and below the course (trees, flower fields, cherry groves, cacti, mesas, giant mushrooms, ice spikes, glow berries and stalactites hanging under cave islands, fungus forests and bastion ruins in the Nether, chorus plants in The End), and each new world starts at a gateway arch.
 
@@ -127,12 +127,14 @@ If you lose the items, use **Restart course** in chat instead: type `/trigger pt
 ## How it was tested
 
 The course and datapack were tested in a real 26.1 game by a bot that played the whole course using only movement keys: forward, sprint, back and jump, plus turning to face the next block.
-- **Every jump:** the bot made all of them in one run with 0 falls, in 1:28.2.
-- **Unverifiable jumps removed:** while designing the course, jumps the bot couldn't reliably make (4-block flat gaps and 3-up-1 jumps, even with a run-up) were replaced, so every jump in the course has been made in-game.
-- **Features checked in the same run:** the hotbar items, every checkpoint, falling back to a checkpoint, the timer, the finish (title, best time, leaderboard, trophy) and the Restart item.
-- **The ready-made world zip:** opened again as a fresh world. It starts at the course in adventure mode with the items, and leaving the start platform starts the timer.
+- **Every jump:** the bot made all 984 jumps in one run, in 18:05.9 of game time. 931 went first time; 47 needed another go (it's put back a few steps and tries again, as you would after a fall). Most of those were the two hardest kinds: 3-up-1 jumps and 1-block neo jumps.
+- **Every jump type, on its own:** before that, a test course tried each jump type three ways (from a platform, straight after another jump, and off a runway) to find out which approach each one needs.
+- **Jumps it couldn't prove were left out:** flat 4-block gaps, flat 3-block jumps onto fence posts, 3-block neo jumps and 3-block diagonal jumps one block up were too close to the limit for the bot to make reliably, so they aren't in the course. Every jump in the course has been made in-game.
+- **Features checked in the same run:** the hotbar items, all 43 checkpoints, falling back to a checkpoint, the timer, the finish (title, best time, leaderboard, trophy) and the Restart item.
+- **Scenery:** screenshots of each world's gateway, to check the islands and arches; the course is checked when it's generated so no scenery is in the way of a jump or above a landing.
+- **The ready-made world zip:** opened again as a fresh world. It starts at the course in adventure mode with the items, the whole course is built, and leaving the start platform starts the timer.
 
-A human player isn't as precise as the bot, so expect some falls on the later zones; that's the point of the checkpoints.
+A human player isn't as precise as the bot, so expect falls in the later worlds; that's what the checkpoints are for.
 
 ## Building from source
 
@@ -165,7 +167,7 @@ On Linux without a screen, put `xvfb-run -a` in front.
 ## Changelog
 
 - **2.0.0**: A whole new, much bigger course.
-  - **24 worlds and about 900 jumps** (was 8 and about 100), with 43 checkpoints.
+  - **24 worlds and nearly 1,000 jumps** (was 8 and about 100), with 43 checkpoints.
   - **Difficulty rises slowly and steadily:** every jump comes from a rated catalogue, following a smooth curve from easy platform hops to expert jumps (3-up-1, neo jumps round walls, long post and rod jumps, rods one block up).
   - **Scenery:** themed floating islands beside and below the course, a gateway arch at each new world, and lantern posts at every checkpoint.
   - **No hunger on the course,** so you can always sprint.
