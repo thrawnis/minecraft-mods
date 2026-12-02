@@ -424,8 +424,8 @@ def build_course(lab=False):
         w.heading = heading
         target = DIFFICULTY(i, TOTAL_JUMPS)
         j = pick(rng, target, recent[-2:], w.pos[1])
-        if turned and (j["needs"] or j["extra"] == "neo"):
-            # a turn: one easy jump on the new heading first, so long jumps get a straight run
+        if turned and (j["needs"] or j["extra"] == "neo" or j["land"] in ("fence", "rod")):
+            # a turn: one easy jump on the new heading first, so long jumps and posts get a straight run
             j = APPROACH["line"]
         elif not j["needs"] and w.last and w.last["land"] in ("fence", "rod") and \
                 (j["gap"] >= 3 or (j["gap"] >= 2 and (j["up"] > 0 or j["side"]))):
