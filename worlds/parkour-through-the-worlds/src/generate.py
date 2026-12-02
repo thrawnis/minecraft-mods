@@ -427,6 +427,13 @@ def build_course(lab=False):
         if turned and (j["needs"] or j["extra"] == "neo"):
             # a turn: one easy jump on the new heading first, so long jumps get a straight run
             j = APPROACH["line"]
+        elif not j["needs"] and w.last and w.last["land"] in ("fence", "rod") and \
+                (j["gap"] >= 3 or (j["gap"] >= 2 and (j["up"] > 0 or j["side"]))):
+            # you stop dead on a post or rod: a long jump after one needs somewhere to run from
+            w.place(APPROACH["plat"])
+            heading2, off = track.heading_for(w.pos)
+            if heading2 != w.heading:
+                continue
         elif j["needs"] and not approached(w.last, j["needs"]):
             w.place(APPROACH[j["needs"]])
             heading2, off = track.heading_for(w.pos)
