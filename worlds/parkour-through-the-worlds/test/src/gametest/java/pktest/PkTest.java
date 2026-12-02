@@ -234,7 +234,9 @@ public class PkTest implements FabricClientGameTest {
 
 			// Fall: step off the finish pad edge downward -> back to the last checkpoint
 			int cpBefore = score(server, "ptw_cp");
-			server.runCommand("execute as @p at @p run tp @p ~ ~-40 ~");
+			int floorY = score(server, "ptw_floor");
+			System.out.println("[pktest] fall line here: y=" + floorY);
+			server.runCommand("execute as @p at @p run tp @p ~ " + (floorY - 2) + " ~");
 			context.waitTicks(10);
 			boolean back = server.computeOnServer(s -> {
 				var p = s.getPlayerList().getPlayers().get(0);
@@ -466,6 +468,36 @@ public class PkTest implements FabricClientGameTest {
 				double Lf = flight(true, vAlong, 0, 0, wantSprint, 1, surf, slip, cap);
 				double Lb = flight(true, vAlong, 0, 0, wantSprint, -1, surf, slip, cap);
 				if (D <= Lf - 0.6 && D >= Lb) return wantSprint ? 1 : 5; // this jump lands on it easily (near the limit: wait for the edge)
+				if (wantSprint && D > Lf - 0.6) {
+					// Near the limit the jump goes from the edge, so where the last stride ends decides it. Like a
+					// player shortening a step, run this one stride a little off the line if that puts the last
+					// stride closer to the edge (it costs no speed: the next strides make it up).
+					double ux = ex / D, uz = ez / D;
+					double lat = (p.getX() - start.x) * -uz + (p.getZ() - start.z) * ux; // sideways off the line
+					double bestL = -1e9, bestOff = 0;
+					for (double off : new double[] {0, 8, 16, 24, 32, 40, 50, 60}) {
+						double s = 0, vv = vAlong, L = -1e9;
+						for (int k = 0; k < 60; k++) {
+							double a = (k == 0 ? Math.cos(Math.toRadians(off)) : 1) * 0.13 * 0.216 / (slip * slip * slip);
+							double s2 = s + vv + a;
+							boolean sup = false;
+							for (double ox : new double[] {-0.29, 0.29})
+								for (double oz : new double[] {-0.29, 0.29}) {
+									BlockPos under = BlockPos.containing(p.getX() + ux * s2 + ox, y, p.getZ() + uz * s2 + oz);
+									if (!mc.level.getBlockState(under).getCollisionShape(mc.level, under).isEmpty()) sup = true;
+								}
+							if (!sup) { L = s + flight(true, vv, 0, 0, true, 1, surf, slip, cap); break; }
+							s = s2;
+							vv = (vv + a) * slip * 0.91;
+						}
+						if (L > bestL + 0.004) { bestL = L; bestOff = off; }
+					}
+					if (bestOff > 0) {
+						// turn towards the line, so the sideways drift also corrects any offset
+						float y2 = yaw + (float) (lat > 0 ? -bestOff : bestOff);
+						p.setYRot(y2); p.yRotO = y2;
+					}
+				}
 				if (D < Lb && vAlong > 0.05) return 2;					 // too fast for it: brake
 				return wantSprint ? 4 : 0;
 			});
