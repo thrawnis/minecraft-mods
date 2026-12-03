@@ -1,7 +1,10 @@
 """Generate the Low Shield Texture Pack variants.
 
-Overrides the shield's item model display transforms so it is drawn
-smaller (and lower in first person), both when carried and when blocking.
+Adds smaller copies of the shield's item models (smaller, and lower in first
+person), both for carrying and for blocking, and an item definition that uses
+them only for the shield of the player you're viewing from (the
+`minecraft:view_entity` condition). Everyone else's shield keeps the vanilla
+models, so opponents' shields stay normal size.
 Only transform numbers are changed; the shield's look comes from the game.
 Run: python3 src/generate.py
 """
@@ -14,7 +17,7 @@ from PIL import Image, ImageDraw
 
 MIN_FORMAT = 66     # resource pack formats 66+ = 26.1 and earlier 1.21.x releases
 MAX_FORMAT = 1000   # no upper bound, so newer versions don't flag it as incompatible
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 # name -> (size relative to vanilla, how far to drop it in first person, in 1/16 block)
 VARIANTS = {"small": (0.75, 1.0), "smaller": (0.55, 2.0), "smallest": (0.40, 3.0)}
@@ -66,6 +69,29 @@ def model(changed, kept, size, drop):
     }
 
 
+def shield(carry, block):
+    """The vanilla shield item model, with the given carrying and blocking models."""
+    return {
+        "type": "minecraft:condition",
+        "property": "minecraft:using_item",
+        "on_false": {"type": "minecraft:special", "base": carry, "model": {"type": "minecraft:shield"}},
+        "on_true": {"type": "minecraft:special", "base": block, "model": {"type": "minecraft:shield"}},
+        "transformation": {"left_rotation": [0, 0, 0, 1], "right_rotation": [0, 0, 0, 1],
+                           "scale": [1, -1, -1], "translation": [0, 0, 0]},
+    }
+
+
+def item_definition():
+    # view_entity: true for the player you're viewing from (you, in first person and in F5),
+    # false for anyone else holding a shield (other players, mobs, armor stands).
+    return {"model": {
+        "type": "minecraft:condition",
+        "property": "minecraft:view_entity",
+        "on_true": shield("minecraft:item/low_shield", "minecraft:item/low_shield_blocking"),
+        "on_false": shield("minecraft:item/shield", "minecraft:item/shield_blocking"),
+    }}
+
+
 def pack_icon():
     # simple original shield emblem
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
@@ -92,13 +118,16 @@ def build(name, size, drop):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("pack.mcmeta", json.dumps(mcmeta, indent=2))
         z.writestr("pack.png", pack_icon())
-        z.writestr("assets/minecraft/models/item/shield.json",
+        z.writestr("assets/minecraft/models/item/low_shield.json",
                    json.dumps(model(CARRY, CARRY_KEEP, size, drop), indent=2))
-        z.writestr("assets/minecraft/models/item/shield_blocking.json",
+        z.writestr("assets/minecraft/models/item/low_shield_blocking.json",
                    json.dumps(model(BLOCK, BLOCK_KEEP, size, drop), indent=2))
+        z.writestr("assets/minecraft/items/shield.json", json.dumps(item_definition(), indent=2))
     print("wrote", out.relative_to(ROOT))
 
 
 if __name__ == "__main__":
+    for old in (ROOT / "release").glob("low-shield-texture-pack-*.zip"):
+        old.unlink()
     for name, (size, drop) in VARIANTS.items():
         build(name, size, drop)
