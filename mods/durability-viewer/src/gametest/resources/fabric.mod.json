@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "durabilityviewer-test",
+	"version": "1.0.0",
+	"name": "Durability Viewer tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["mods.durabilityviewer.test.DurabilityViewerClientGameTest"]
+	}
+}
