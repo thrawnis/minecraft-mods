@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "durabilityviewer",
+	"version": "${version}",
+	"name": "Durability Viewer",
+	"description": "Shows each tool's, weapon's and armour piece's durability as a percentage right on its inventory slot, and the armour you're wearing next to the hotbar.",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["mods.durabilityviewer.DurabilityViewer"]
+	},
+	"mixins": ["durabilityviewer.mixins.json"],
+	"depends": {
+		"fabricloader": ">=${loader}",
+		"minecraft": "${minecraft}",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
