@@ -1,6 +1,6 @@
 # Low Fire Texture Pack
 
-Makes the burning effect much smaller on your screen. When you're set on fire (Fire Aspect, flame arrows, lava, fire blocks…), the flames only cover the bottom of the screen, so you can still see during PvP.
+Makes the burning effect much smaller on your screen. When you're set on fire (Fire Aspect, flame arrows, lava, fire blocks…), a low band of flames shows along the bottom of the screen: enough to tell you're burning, while you can still see during PvP.
 
 Comes in four colours (orange, blue, green, purple), each at three heights.
 
@@ -12,7 +12,7 @@ Comes in four colours (orange, blue, green, purple), each at three heights.
 |---|---|
 | **Type** | Resource (texture) pack — no mod loader needed |
 | **Minecraft version** | Java Edition 26.1 and newer |
-| **Pack version** | 1.1.0 |
+| **Pack version** | 1.2.0 |
 | **Side** | Client only — works on any server, nothing needed server-side |
 
 ## Dependencies
@@ -21,13 +21,15 @@ _None._
 
 ## Installation
 
-1. Pick one file from `release/`. Files are named `low-fire-texture-pack-<colour>-<height>-1.1.0.zip`:
+1. Pick one file from `release/`. Files are named `low-fire-texture-pack-<colour>-<height>-1.2.0.zip`:
 
-   | Height | Flame height | Orange | Blue | Green | Purple |
+   | Height | Flames on screen reach | Orange | Blue | Green | Purple |
    |---|---|---|---|---|---|
-   | `low` | 50% | `…-orange-low-…` | `…-blue-low-…` | `…-green-low-…` | `…-purple-low-…` |
-   | `lower` | 35% | `…-orange-lower-…` | `…-blue-lower-…` | `…-green-lower-…` | `…-purple-lower-…` |
-   | `lowest` | 20% | `…-orange-lowest-…` | `…-blue-lowest-…` | `…-green-lowest-…` | `…-purple-lowest-…` |
+   | `low` | about 40% of the way up | `…-orange-low-…` | `…-blue-low-…` | `…-green-low-…` | `…-purple-low-…` |
+   | `lower` | about 30% | `…-orange-lower-…` | `…-blue-lower-…` | `…-green-lower-…` | `…-purple-lower-…` |
+   | `lowest` | about 20% | `…-orange-lowest-…` | `…-blue-lowest-…` | `…-green-lowest-…` | `…-purple-lowest-…` |
+
+   Without the pack, the flames reach about 70% of the way up. (Measured at the default field of view, 70; with a wider field of view a little more fire shows.)
 
 2. Drop the `.zip` (don't unzip it) into your `resourcepacks` folder:
    - **Windows:** `%APPDATA%\.minecraft\resourcepacks`
@@ -39,7 +41,7 @@ _None._
 
 ## Usage
 
-Once the pack is selected, there's nothing to press: whenever you're on fire, the flames on your screen are lower and in your chosen colour.
+Once the pack is selected, there's nothing to press: whenever you're on fire, the flames on your screen are lower and in your chosen colour. You still see them flicker along the bottom of the screen, so you always know when you're burning.
 
 - **Try it out:** in a creative world, light a fire with flint and steel and step into it, or stand next to lava. Compare with the pack turned off to see the difference.
 - **Change height or colour:** select a different file in **Options → Resource Packs** and move the old one back to **Available**. You can keep all 12 files in your `resourcepacks` folder and switch any time.
@@ -50,9 +52,14 @@ Once the pack is selected, there's nothing to press: whenever you're on fire, th
 ## Special instructions
 
 - **Use only one of these packs at a time.** If more than one is selected, the one highest in the list wins.
-- **It affects fire everywhere, not just your screen.** Fire blocks and burning players and mobs also show the shorter (and recoloured) flames. Soul fire blocks are unchanged.
+- **It affects fire everywhere, not just your screen.** Fire blocks and burning players and mobs also show shorter (and recoloured) flames, about 70–90% of normal height. Soul fire blocks are unchanged.
+- **Why the fire blocks aren't shorter:** Minecraft draws the on-screen fire with the same texture as fire blocks, and only the top half of that texture is on screen. So the flames have to stay fairly tall in the texture for any to show on your screen.
 - **The fire is newly drawn art,** not Mojang's texture, so it looks a little different from vanilla.
 - **Newer Minecraft versions:** the pack declares support for all future formats. If a future version ever shows it as "made for an older version", it will still load. Click through the warning.
+
+## How it was tested
+
+In a real 26.1 game, set on fire with each height (and with no pack, to compare), with a screenshot of the screen each time. With 1.1.0 no fire showed at all; with 1.2.0 every height shows a band of flames at the bottom of the screen, at the heights in the table above.
 
 ## Building from source
 
@@ -63,9 +70,11 @@ cd texture-packs/low-fire-texture-pack
 python3 src/generate.py
 ```
 
-This rebuilds every `.zip` in `release/` and `preview.png`. To add or change a height, edit `VARIANTS` in `src/generate.py`; for colours, edit `PALETTES`; to release a new version, bump `VERSION` and delete the old zips.
+This rebuilds every `.zip` in `release/` and `preview.png`. To add or change a height, edit `VARIANTS` in `src/generate.py` (how far up the screen the flames reach; `OFF_SCREEN` and `SCREEN_SPAN` turn that into the texture height); for colours, edit `PALETTES`; to release a new version, bump `VERSION` and delete the old zips.
 
 ## Changelog
+
+- **1.2.0**: You can now see when you're on fire. In 1.1.0 the flames were so short that they were drawn entirely below the bottom of the screen, so no fire showed at all. The flames are now sized by how much of the screen they cover (about 40%, 30% and 20%), measured in game.
 
 - **1.1.0**: Added blue, green and purple fire (soul fire style), each at all three heights. Files now include the colour in their name.
 
