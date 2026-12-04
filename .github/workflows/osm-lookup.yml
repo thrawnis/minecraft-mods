@@ -8,6 +8,10 @@ on:
         description: "Areas as name=south,west,north,east separated by spaces"
         type: string
         required: true
+      road:
+        description: "Optional road name: print points along it inside the first area"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -17,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AREAS: ${{ inputs.areas }}
+      ROAD: ${{ inputs.road }}
     steps:
       - run: |
           cat > q.py <<'PY'
@@ -53,3 +58,18 @@ jobs:
                   print(f"{c['lat']:.5f},{c['lon']:.5f} | {t.get('name')} | {kind}")
           PY
           python3 q.py
+      - if: inputs.road != ''
+        run: |
+          cat > r.py <<'PY'
+          import json, os, urllib.request, urllib.parse
+          bbox = os.environ["AREAS"].split()[0].split("=")[1]
+          q = f'[out:json][timeout:120];way["name"="{os.environ["ROAD"]}"]({bbox});out geom;'
+          req = urllib.request.Request("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data": q}).encode(),
+                                       headers={"User-Agent": "minecraft-world-landmarks/1.0"})
+          data = json.load(urllib.request.urlopen(req, timeout=180))
+          print("===== road", len(data["elements"]))
+          for el in data["elements"]:
+              for p in el["geometry"]:
+                  print(f"R {p['lat']:.5f},{p['lon']:.5f}")
+          PY
+          python3 r.py
