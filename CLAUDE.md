@@ -6,6 +6,7 @@
   - Mods: `<name>-<version>.jar` → `.minecraft/mods`
   - Resource packs: `<name>[-<variant>]-<version>.zip` → `.minecraft/resourcepacks`
   - Keep only the current version there.
+- **Always delete old versions when a new version is made**, without being asked: old files in `release/`, old GitHub releases and their tags (GitHub Releases can't be deleted from a session directly; use a one-off `workflow_dispatch` workflow and remove it afterwards), and merged work branches.
 - Keep source/build inputs inside the project folder: a self-contained Gradle project (with wrapper) for mods; for resource packs, the pack sources or the script that generates them.
 - Don't commit Mojang's copyrighted assets; use original artwork.
 - Ask the user rather than assume when requirements are unclear (loader, Minecraft version, approach, etc.).
