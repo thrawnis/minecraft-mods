@@ -16,7 +16,7 @@ import math
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 TITLE = "San Francisco"
 NS = "sfgg"
 PACK_NAME = f"sf-golden-gate-datapack-{VERSION}"
@@ -24,6 +24,7 @@ DATA_FORMAT = 101  # data pack format of Minecraft 26.1
 SEARCH_RADIUS = 24  # how far (blocks) to look for solid ground around a station or sign (loose rule)
 OPEN_SEARCH_RADIUS = 48  # how far to look for open street-level ground first
 SIGN_CLEARANCE = 12  # signs within this many blocks of a station are moved aside
+SIGN_KEEP_AWAY = 8  # in the game, a sign is never built closer than this to a station
 
 
 # The area: San Francisco's north shore, from the Golden Gate Bridge (and its north end) and the
@@ -158,7 +159,8 @@ def functions():
         if mode == "top":
             lines.append(f"execute positioned {x + 0.5} 0 {z + 0.5} positioned over motion_blocking run function {NS}:put/{tid}")
         else:
-            lines.append(f"execute positioned {x + 0.5} 0 {z + 0.5} run function {NS}:find_ground")
+            finder = "find_sign_ground" if tid.startswith("sign_") else "find_ground"
+            lines.append(f"execute positioned {x + 0.5} 0 {z + 0.5} run function {NS}:{finder}")
         nxt = f"build/{i + 1}" if i + 1 < len(targets) else "build/done"
         lines.append(f"schedule function {NS}:{nxt} 1t")
         f[f"build/{i}"] = lines
@@ -170,14 +172,17 @@ def functions():
     # Ground search: nearest column within SEARCH_RADIUS whose top is ground (not a roof).
     # Spiral out to the nearest open ground. First pass: Arnis's real ground (a thin crust with
     # open space under it). Second pass: the older, looser rule. Last resort: the top block.
-    f["find_ground"] = ["# Spiral out from here to the nearest open ground."]
-    for check, radius in (("ground_open", OPEN_SEARCH_RADIUS), ("ground_ok", SEARCH_RADIUS)):
-        for dx, dz in spiral_offsets(radius):
-            f["find_ground"].append(
-                f"execute positioned ~{dx} 0 ~{dz} positioned over motion_blocking_no_leaves "
-                f"if function {NS}:{check} run return run function {NS}:found with storage {NS}:tmp")
-    f["find_ground"].append(
-        f"execute positioned over motion_blocking_no_leaves run function {NS}:found with storage {NS}:tmp")
+    # Tour signs use the same search, but skip spots near a station, so a sign never ends up
+    # where you arrive (on a small island the nearest land may be right by the station).
+    for finder, prefix in (("find_ground", ""), ("find_sign_ground", "sign_")):
+        f[finder] = ["# Spiral out from here to the nearest open ground."]
+        for check, radius in (("ground_open", OPEN_SEARCH_RADIUS), ("ground_ok", SEARCH_RADIUS)):
+            for dx, dz in spiral_offsets(radius):
+                f[finder].append(
+                    f"execute positioned ~{dx} 0 ~{dz} positioned over motion_blocking_no_leaves "
+                    f"if function {NS}:{prefix}{check} run return run function {NS}:found with storage {NS}:tmp")
+        f[finder].append(
+            f"execute positioned over motion_blocking_no_leaves run function {NS}:found with storage {NS}:tmp")
     f["ground_open"] = [
         "# Arnis's ground is a crust a few blocks thick with open space under it. A roof has floors",
         "# or the ground crust somewhere in the 6-16 blocks below it, so it fails this check.",
@@ -187,6 +192,8 @@ def functions():
     ] + [f"execute unless block ~ ~-{d} ~ #{NS}:hollow run return fail" for d in (6, 8, 10, 12, 14, 16)] + [
         "return 1",
     ]
+    away = f"execute if entity @e[type=marker,tag={NS}_station,distance=..{SIGN_KEEP_AWAY}] run return fail"
+    f["sign_ground_open"] = ["# Like ground_open, but not near a station."] + [away] + f["ground_open"]
     f["found"] = [f"$function {NS}:put/$(id)"]
     f["ground_ok"] = [
         "# Standing here: ground underfoot, and solid below it (a roof has rooms or air under it).",
@@ -200,6 +207,7 @@ def functions():
         f"execute if block ~ ~-4 ~-1 #{NS}:hollow run return fail",
         "return 1",
     ]
+    f["sign_ground_ok"] = ["# Like ground_ok, but not near a station."] + [away] + f["ground_ok"]
 
     # Stations
     for key, (label, _, _, _) in STATIONS.items():
@@ -209,6 +217,8 @@ def functions():
             f'summon marker ~ ~ ~1 {{Tags:["{NS}_tmp"]}}',
             f"execute as @e[type=marker,tag={NS}_tmp,limit=1] run function {NS}:store/{key}",
             f"kill @e[type=marker,tag={NS}_tmp]",
+            f"kill @e[type=marker,tag={NS}_station,distance=..1]",
+            f'summon marker ~ ~ ~ {{Tags:["{NS}_station"]}}',
             f"function {NS}:station/structure",
             f"setblock ~ ~2 ~-1 oak_wall_sign[facing=south]{{is_waxed:1b,front_text:{{has_glowing_text:1b,"
             f"messages:[{text('Station')},{text(label)},{text('Press button')},{text('for map menu')}]}}}}",
