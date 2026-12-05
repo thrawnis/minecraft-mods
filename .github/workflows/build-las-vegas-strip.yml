@@ -1,0 +1,32 @@
+# Rebuilds the Las Vegas Strip world only when its own files change (not READMEs), or on demand.
+name: build-las-vegas-strip
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worlds/las-vegas-strip/**"
+      - "!worlds/las-vegas-strip/**/*.md"
+      - ".github/workflows/build-las-vegas-strip.yml"
+      - ".github/workflows/build-world.yml"
+      - ".github/scripts/**"
+      - ".github/arnis-patches/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this version is already released"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  world:
+    uses: ./.github/workflows/build-world.yml
+    with:
+      project: worlds/las-vegas-strip
+      world_name: "Las Vegas Strip"
+      namespace: lvs
+      pack_prefix: las-vegas-strip-datapack
+      force: ${{ inputs.force == true }}
