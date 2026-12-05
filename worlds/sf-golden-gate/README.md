@@ -16,7 +16,7 @@ A real-size Minecraft world of **San Francisco's north shore**: the Golden Gate 
 | **Type** | World (ready-made download, or generated on your computer) + datapack |
 | **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
 | **Generator** | Arnis 3.4.0 or newer |
-| **Datapack version** | 1.0.1 |
+| **Datapack version** | 1.0.2 |
 | **Mode** | Creative (sightseeing) |
 
 ## Dependencies
@@ -40,7 +40,7 @@ A real-size Minecraft world of **San Francisco's north shore**: the Golden Gate 
 
 A ready-to-play copy is built automatically on GitHub. It's already converted for 26.1, named **San Francisco**, and has the datapack installed with the stations built, so you can skip Steps 1–4 below.
 
-1. On this repository's GitHub page, click **Releases** (right-hand side), open **sf-golden-gate-world-v1.0.1** and download `sf-golden-gate-world-1.0.1.zip` (a few hundred MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b sf-golden-gate-world-1.0.1.zip.part00 + sf-golden-gate-world-1.0.1.zip.part01 sf-golden-gate-world-1.0.1.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat sf-golden-gate-world-1.0.1.zip.part* > sf-golden-gate-world-1.0.1.zip`.
+1. On this repository's GitHub page, click **Releases** (right-hand side), open **sf-golden-gate-world-v1.0.2** and download `sf-golden-gate-world-1.0.2.zip` (a few hundred MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b sf-golden-gate-world-1.0.2.zip.part00 + sf-golden-gate-world-1.0.2.zip.part01 sf-golden-gate-world-1.0.2.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat sf-golden-gate-world-1.0.2.zip.part* > sf-golden-gate-world-1.0.2.zip`.
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/San Francisco/level.dat`.
 3. Open Minecraft **26.1**, click **Singleplayer**, and open **San Francisco**.
 
@@ -86,7 +86,7 @@ Arnis saves worlds in an older Minecraft format. Converting it once, before play
 ### Step 4: Add the datapack
 
 1. Close Minecraft.
-2. Copy `release/sf-golden-gate-datapack-1.0.1.zip` (don't unzip it) into the world's `datapacks` folder: `<saves folder>/Arnis World N/datapacks/`
+2. Copy `release/sf-golden-gate-datapack-1.0.2.zip` (don't unzip it) into the world's `datapacks` folder: `<saves folder>/Arnis World N/datapacks/`
 
 ### Step 5: Play
 
@@ -176,5 +176,6 @@ This rebuilds the datapack zip in `release/`, rewrites `src/arnis-args.txt` and 
 
 ## Changelog
 
+- **1.0.2**: The Alcatraz tour sign still ended up in front of the station: the spot it was moved to is in the water, so it was built on the nearest land, by the station. Tour signs are now never built within 8 blocks of a station.
 - **1.0.1**: Eight tour signs stood right where you arrive at a station (for example at Alcatraz); they're now a few blocks to the side.
 - **1.0.0**: First release.
