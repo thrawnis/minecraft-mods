@@ -18,7 +18,7 @@ _Fan-made map, not affiliated with any of the resorts._
 | **Type** | World (ready-made download, or generated on your computer) + datapack |
 | **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
 | **Generator** | Arnis 3.4.0 or newer |
-| **Datapack version** | 1.0.1 |
+| **Datapack version** | 1.0.2 |
 | **Mode** | Creative (sightseeing) |
 
 ## Dependencies
@@ -42,7 +42,7 @@ _Fan-made map, not affiliated with any of the resorts._
 
 A ready-to-play copy is built automatically on GitHub. It's already converted for 26.1, named **Las Vegas Strip**, and has the datapack installed with the stations built, so you can skip Steps 1–4 below.
 
-1. On this repository's GitHub page, click **Releases** (right-hand side), open **las-vegas-strip-world-v1.0.1** and download `las-vegas-strip-world-1.0.1.zip` (a few hundred MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b las-vegas-strip-world-1.0.1.zip.part00 + las-vegas-strip-world-1.0.1.zip.part01 las-vegas-strip-world-1.0.1.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat las-vegas-strip-world-1.0.1.zip.part* > las-vegas-strip-world-1.0.1.zip`.
+1. On this repository's GitHub page, click **Releases** (right-hand side), open **las-vegas-strip-world-v1.0.2** and download `las-vegas-strip-world-1.0.2.zip` (a few hundred MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b las-vegas-strip-world-1.0.2.zip.part00 + las-vegas-strip-world-1.0.2.zip.part01 las-vegas-strip-world-1.0.2.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat las-vegas-strip-world-1.0.2.zip.part* > las-vegas-strip-world-1.0.2.zip`.
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/Las Vegas Strip/level.dat`.
 3. Open Minecraft **26.1**, click **Singleplayer**, and open **Las Vegas Strip**.
 
@@ -88,7 +88,7 @@ Arnis saves worlds in an older Minecraft format. Converting it once, before play
 ### Step 4: Add the datapack
 
 1. Close Minecraft.
-2. Copy `release/las-vegas-strip-datapack-1.0.1.zip` (don't unzip it) into the world's `datapacks` folder: `<saves folder>/Arnis World N/datapacks/`
+2. Copy `release/las-vegas-strip-datapack-1.0.2.zip` (don't unzip it) into the world's `datapacks` folder: `<saves folder>/Arnis World N/datapacks/`
 
 ### Step 5: Play
 
@@ -169,7 +169,7 @@ The datapack was tested on a real Minecraft 26.1 server, added to a world as a `
 
 The station buttons, map menu and teleport use the same code as the Disneyland world, which was tested in a real 26.1 game. The ready-made world is checked by its automatic build, which only publishes it once the stations are built in a real 26.1 server.
 
-The ready-made world was also opened in a real 26.1 game, and the player was teleported to eight stations (Welcome sign, Luxor, Bellagio, Paris, High Roller, Sphere, the Strat, Allegiant Stadium); this found the Strat's station on a roof, which 1.0.1 fixes.
+The ready-made world was also opened in a real 26.1 game, and the player was teleported to eight stations (Welcome sign, Luxor, Bellagio, Paris, High Roller, Sphere, the Strat, Allegiant Stadium); this found the Strat's station on a roof (fixed in 1.0.1) and the High Roller's tour sign in front of its station (fixed in 1.0.2).
 
 ## Building from source
 
@@ -182,5 +182,6 @@ This rebuilds the datapack zip in `release/`, rewrites `src/arnis-args.txt` and 
 
 ## Changelog
 
+- **1.0.2**: The High Roller tour sign stood right in front of its station. Tour signs are now never built within 8 blocks of a station.
 - **1.0.1**: The Strat's station is now on Las Vegas Boulevard; before, it was built on the roof of the Strat's base.
 - **1.0.0**: First release.
