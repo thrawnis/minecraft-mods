@@ -1,0 +1,50 @@
+# Publishes the ready-made Escape Rooms world (already built and kept in the
+# repo) as a GitHub Release, only when its release files change, or on demand.
+name: publish-escape-rooms
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worlds/escape-rooms/release/**"
+      - "worlds/escape-rooms/src/generate.py"
+      - ".github/workflows/publish-escape-rooms.yml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Re-upload even if this version is already released"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      P: worlds/escape-rooms
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish the release
+        run: |
+          VERSION=$(python3 -c "import re,sys;print(re.search(r'^VERSION = \"(.+)\"', open(sys.argv[1]).read(), re.M).group(1))" "$P/src/generate.py")
+          TAG="escape-rooms-world-v${VERSION}"
+          WORLD="$P/release/escape-rooms-world-${VERSION}.zip"
+          PACK="$P/release/escape-rooms-datapack-${VERSION}.zip"
+          ls -l "$WORLD" "$PACK"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "${{ inputs.force }}" = "true" ]; then gh release upload "$TAG" "$WORLD" "$PACK" --clobber; else echo "Release $TAG already exists; nothing to do."; fi
+            exit 0
+          fi
+          cat > notes.md <<NOTES
+          Ready-made **Escape Rooms** world for Minecraft Java **26.1**, with the rooms and datapack already in it.
+
+          **Install:** download \`escape-rooms-world-${VERSION}.zip\`, unzip it, and move the **Escape Rooms** folder into your Minecraft \`saves\` folder.
+
+          To add the rooms to a world of your own instead, put \`escape-rooms-datapack-${VERSION}.zip\` (don't unzip it) in that world's \`datapacks\` folder. See the project README.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" "$WORLD" "$PACK" --title "Escape Rooms ${VERSION}" --notes-file notes.md
