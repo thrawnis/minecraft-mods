@@ -16,13 +16,14 @@ import math
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 TITLE = "Las Vegas Strip"
 NS = "lvs"
 PACK_NAME = f"las-vegas-strip-datapack-{VERSION}"
 DATA_FORMAT = 101  # data pack format of Minecraft 26.1
 SEARCH_RADIUS = 24  # how far (blocks) to look for solid ground around a station or sign (loose rule)
 OPEN_SEARCH_RADIUS = 48  # how far to look for open street-level ground first
+SIGN_CLEARANCE = 12  # signs within this many blocks of a station are moved aside
 
 
 # The area: Las Vegas Boulevard from the "Welcome to Fabulous Las Vegas" sign to the Strat tower,
@@ -53,7 +54,7 @@ STATIONS = {
     "sphere": ("Sphere", 36.12124, -115.16400, "ground"),
     "resorts_world": ("Resorts World", 36.13296, -115.16498, "ground"),
     "sahara": ("Sahara", 36.14288, -115.15737, "ground"),
-    "strat": ("The Strat", 36.14739, -115.15549, "ground"),
+    "strat": ("The Strat", 36.14719, -115.15519, "ground"),  # on the boulevard: the tower stands on a huge base
     "stadium": ("Allegiant Stadium", 36.09050, -115.18080, "ground"),
 }
 
@@ -134,8 +135,12 @@ def functions():
     for key, (_, lat, lon, mode) in STATIONS.items():
         x, z = to_block(lat, lon)
         targets.append((f"station_{key}", x, z, mode))
+    stations = [(x, z) for _, x, z, _ in targets]
     for i, (lat, lon, _) in enumerate(SIGNS):
         x, z = to_block(lat, lon)
+        # a sign right by a station would be built where you arrive: move it a few blocks east
+        if any(abs(x - sx) <= SIGN_CLEARANCE and abs(z - sz) <= SIGN_CLEARANCE for sx, sz in stations):
+            x += SIGN_CLEARANCE - 3
         targets.append((f"sign_{i}", x, z, "ground"))
 
     f["load"] = [
