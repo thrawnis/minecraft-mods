@@ -169,7 +169,7 @@ The datapack was tested on a real Minecraft 26.1 server, added to a world as a `
 
 The station buttons, map menu and teleport use the same code as the Disneyland world, which was tested in a real 26.1 game. The ready-made world is checked by its automatic build, which only publishes it once the stations are built in a real 26.1 server.
 
-The ready-made world was also opened in a real 26.1 game, and the player was teleported to eight stations (Welcome sign, Luxor, Bellagio, Paris, High Roller, Sphere, the Strat, Allegiant Stadium); this found the Strat's station on a roof (fixed in 1.0.1) and the High Roller's tour sign in front of its station (fixed in 1.0.2).
+The ready-made world was also opened in a real 26.1 game, and the player was teleported to eight stations (Welcome sign, Luxor, Bellagio, Paris, High Roller, Sphere, the Strat, Allegiant Stadium); this found the Strat's station on a roof (fixed in 1.0.1) and the High Roller's tour sign in front of its station (fixed in 1.0.2). Version 1.0.2 was checked again in-game at the High Roller, the Strat, Sphere and Bellagio, and on a test server every one of the 20 stations was built with no tour sign within 8 blocks.
 
 ## Building from source
 

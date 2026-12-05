@@ -163,7 +163,7 @@ The datapack was tested on a real Minecraft 26.1 server, added to a world as a `
 
 The station buttons, map menu and teleport use the same code as the Disneyland world, which was tested in a real 26.1 game. The ready-made world is checked by its automatic build, which only publishes it once the stations are built in a real 26.1 server.
 
-The ready-made world was also opened in a real 26.1 game, and the player was teleported to seven stations (Golden Gate Bridge, Vista Point, Palace of Fine Arts, Lombard Street, Pier 39, Coit Tower, Alcatraz): each was built at street level or on open ground, with its button and sign.
+The ready-made world was also opened in a real 26.1 game, and the player was teleported to seven stations (Golden Gate Bridge, Vista Point, Palace of Fine Arts, Lombard Street, Pier 39, Coit Tower, Alcatraz): each was built at street level or on open ground, with its button and sign. Version 1.0.2 was checked again in-game at Alcatraz, Lombard Street, Coit Tower and Pier 39: no tour sign stands in front of a station. On a test server, every one of the 16 stations was built with no tour sign within 8 blocks.
 
 ## Building from source
 
