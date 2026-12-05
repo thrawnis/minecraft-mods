@@ -40,7 +40,7 @@ _Fan-made map, not affiliated with Knott's Berry Farm or Cedar Fair._
 
 A ready-to-play copy is built automatically on GitHub. It's already converted for 26.1, named **Knott's Berry Farm**, and has the datapack installed with the stations built, so you can skip Steps 1–4 below.
 
-1. On this repository's GitHub page, click **Releases** (right-hand side), open **knotts-berry-farm-world-v1.0.0** and download `knotts-berry-farm-world-1.0.0.zip` (a few tens of MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b knotts-berry-farm-world-1.0.0.zip.part00 + knotts-berry-farm-world-1.0.0.zip.part01 knotts-berry-farm-world-1.0.0.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat knotts-berry-farm-world-1.0.0.zip.part* > knotts-berry-farm-world-1.0.0.zip`.
+1. On this repository's GitHub page, click **Releases** (right-hand side), open **knotts-berry-farm-world-v1.0.0** and download `knotts-berry-farm-world-1.0.0.zip` (about 10 MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b knotts-berry-farm-world-1.0.0.zip.part00 + knotts-berry-farm-world-1.0.0.zip.part01 knotts-berry-farm-world-1.0.0.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat knotts-berry-farm-world-1.0.0.zip.part* > knotts-berry-farm-world-1.0.0.zip`.
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/Knott's Berry Farm/level.dat`.
 3. Open Minecraft **26.1**, click **Singleplayer**, and open **Knott's Berry Farm**.
 

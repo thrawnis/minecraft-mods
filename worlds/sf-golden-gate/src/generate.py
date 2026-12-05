@@ -16,13 +16,14 @@ import math
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 TITLE = "San Francisco"
 NS = "sfgg"
 PACK_NAME = f"sf-golden-gate-datapack-{VERSION}"
 DATA_FORMAT = 101  # data pack format of Minecraft 26.1
 SEARCH_RADIUS = 24  # how far (blocks) to look for solid ground around a station or sign (loose rule)
 OPEN_SEARCH_RADIUS = 48  # how far to look for open street-level ground first
+SIGN_CLEARANCE = 12  # signs within this many blocks of a station are moved aside
 
 
 # The area: San Francisco's north shore, from the Golden Gate Bridge (and its north end) and the
@@ -131,8 +132,12 @@ def functions():
     for key, (_, lat, lon, mode) in STATIONS.items():
         x, z = to_block(lat, lon)
         targets.append((f"station_{key}", x, z, mode))
+    stations = [(x, z) for _, x, z, _ in targets]
     for i, (lat, lon, _) in enumerate(SIGNS):
         x, z = to_block(lat, lon)
+        # a sign right by a station would be built where you arrive: move it a few blocks east
+        if any(abs(x - sx) <= SIGN_CLEARANCE and abs(z - sz) <= SIGN_CLEARANCE for sx, sz in stations):
+            x += SIGN_CLEARANCE - 3
         targets.append((f"sign_{i}", x, z, "ground"))
 
     f["load"] = [
