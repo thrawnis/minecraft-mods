@@ -1,0 +1,32 @@
+# Rebuilds the San Francisco world only when its own files change (not READMEs), or on demand.
+name: build-sf-golden-gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worlds/sf-golden-gate/**"
+      - "!worlds/sf-golden-gate/**/*.md"
+      - ".github/workflows/build-sf-golden-gate.yml"
+      - ".github/workflows/build-world.yml"
+      - ".github/scripts/**"
+      - ".github/arnis-patches/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this version is already released"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  world:
+    uses: ./.github/workflows/build-world.yml
+    with:
+      project: worlds/sf-golden-gate
+      world_name: "San Francisco"
+      namespace: sfgg
+      pack_prefix: sf-golden-gate-datapack
+      force: ${{ inputs.force == true }}

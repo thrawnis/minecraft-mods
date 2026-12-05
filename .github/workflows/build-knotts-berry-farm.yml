@@ -1,0 +1,32 @@
+# Rebuilds the Knott's Berry Farm world only when its own files change (not READMEs), or on demand.
+name: build-knotts-berry-farm
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worlds/knotts-berry-farm/**"
+      - "!worlds/knotts-berry-farm/**/*.md"
+      - ".github/workflows/build-knotts-berry-farm.yml"
+      - ".github/workflows/build-world.yml"
+      - ".github/scripts/**"
+      - ".github/arnis-patches/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if this version is already released"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  world:
+    uses: ./.github/workflows/build-world.yml
+    with:
+      project: worlds/knotts-berry-farm
+      world_name: "Knott's Berry Farm"
+      namespace: kbf
+      pack_prefix: knotts-berry-farm-datapack
+      force: ${{ inputs.force == true }}

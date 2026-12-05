@@ -1,0 +1,10 @@
+--bbox=33.8385,-118.0045,33.8485,-117.9925
+--projection
+web_mercator
+--vanilla-height
+--signage
+full
+--spawn-lat
+33.84375
+--spawn-lng
+-117.99965
