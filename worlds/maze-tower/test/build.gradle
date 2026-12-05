@@ -1,0 +1,35 @@
+// In-game tests for the Maze Tower (a real Minecraft client runs them).
+//   ./gradlew runClientGameTest                                       bot climbs the whole tower + feature checks
+//   ./gradlew runClientGameTest -Pmakeworld=../release/maze-tower-world-1.0.0.zip     build the ready-made world
+//   ./gradlew runClientGameTest -Pverifyworld=../release/maze-tower-world-1.0.0.zip   open it like a player would
+// Run `python3 ../src/generate.py` first. Needs a display (on Linux without one: xvfb-run -a ./gradlew ...).
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+def targets = ['26.1': '0.145.1+26.1', '26.2': '0.161.0+26.2', '26.3': '0.162.0+26.3']
+def mc = project.property('mc')
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${targets[mc]}"
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "mztest"
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true // By setting this to true, you agree to the Minecraft EULA.
+	}
+}
+def abs = { p -> p ? file(p).absolutePath : '' }
+afterEvaluate {
+	loom.runs.named("clientGameTest").configure {
+		vmArg "-Dmztest.zip=${abs(project.findProperty('zip') ?: '../release/maze-tower-datapack-1.0.0.zip')}"
+		vmArg "-Dmztest.route=${abs('../src/route.json')}"
+		vmArg "-Dmztest.makeworld=${abs(project.findProperty('makeworld'))}"
+		vmArg "-Dmztest.verifyworld=${abs(project.findProperty('verifyworld'))}"
+		vmArg "-Dmztest.shots=${project.hasProperty('shots')}"
+	}
+}

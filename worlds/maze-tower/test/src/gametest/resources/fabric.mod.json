@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"mztest","version":"1","environment":"*","entrypoints":{"fabric-client-gametest":["mztest.MzTest"]}}
