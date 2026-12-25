@@ -1,0 +1,89 @@
+# Mod & Map Manager
+
+A Windows app that shows the Minecraft mods, resource packs and worlds on your GitHub profile next to what's installed on your PC, and installs, updates, backs up and removes them for you.
+
+![The Get page](docs/get.png)
+
+## Compatibility
+
+| | |
+|---|---|
+| **Works on** | Windows 10 and 11 (64-bit) |
+| **Type** | Windows app (one `.exe`) |
+| **Minecraft** | Java Edition, any version your projects support |
+| **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
+| **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
+| **App version** | 1.0.0 |
+
+## Dependencies
+
+- _None._ Fabric and Fabric API are downloaded from Fabric's own servers when a mod needs them.
+
+## Installation
+
+1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.0.0.exe`.
+3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
+4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
+5. Type your GitHub username and press **Start**. No password is needed; only public projects are read.
+
+## Usage
+
+| Page | What it does |
+|---|---|
+| **Get** | Everything on your GitHub, with one button each: **Install**, **Update** or **Installed**. **Update all** does every mod and resource pack at once. |
+| **On this PC** | Everything installed, including things from elsewhere. Turn mods and packs on or off, back up worlds, or remove things. Problems are listed at the top with a **Fix** button. |
+| **Backups** | Every change, with **Undo** or **Restore**. |
+| **Settings** | Username, notifications and Minecraft folders. |
+
+At the top right, choose which Minecraft to manage and which **Version** you play with mods. The app picks the matching files.
+
+**To try it:** install any mod, open the Minecraft Launcher, choose the **fabric-loader** entry next to the Play button, and press Play.
+
+![The On this PC page](docs/on-this-pc.png)
+
+### What it takes care of
+
+- **Nothing is overwritten or deleted.** Whatever an update or removal replaces goes to **Backups**. If something fails halfway, or the PC turns off, everything is put back as it was.
+- **Updating a world never touches the one you play.** The new version is added next to it.
+- **Every download is checked** against the checksum GitHub or Fabric publishes before it's used.
+- **It won't change anything while Minecraft is running.**
+- **Fabric and Fabric API** are set up when a mod needs them, and your launcher's own entries stay as they were.
+- **Problems it finds:** a mod for another Minecraft version, the same mod twice, a missing Fabric API or other mod, a mod for another loader, a damaged file, and Fabric not being set up.
+- **Mods from elsewhere** can be turned off, backed up and removed, but not updated.
+
+### Turning it off or removing it
+
+- Notifications: untick them in **Settings**. The app then never runs unless you open it.
+- To remove the app, untick notifications, then delete the `.exe`. Your mods and worlds stay. Backups and settings are in `%LOCALAPPDATA%\ModMapManager`; delete that folder too if you don't need the backups.
+
+## Special instructions
+
+- **"Windows protected your PC":** Windows shows this for apps without a paid signing certificate, which this one doesn't have. The code is in this folder, and the `.exe` is built from it by this repository's `publish-mod-map-manager` workflow.
+- **Close the Minecraft Launcher** when you install your first mod: it would overwrite the new Fabric entry. The app tells you if it's open.
+- **Large worlds** can be several hundred megabytes, and each world backup takes about as much space as the world. The Backups page shows the total.
+- **CurseForge, Modrinth App and Prism:** Fabric itself is set up in those apps. This app handles the mods inside.
+- GitHub allows about 60 checks an hour without signing in. If that runs out, the app shows the last list it read.
+
+### How the app finds projects
+
+It reads your public repositories (not forks) and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`.
+
+## Building from source
+
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```bash
+dotnet test tests/CoreTests
+dotnet test tests/UiTests
+dotnet publish src/App -c Release -r win-x64 -o out
+# output: out/ModMapManager.exe
+```
+
+- `src/Core`: everything that touches files and the internet. `src/App`: the windows.
+- `tests/CoreTests` and `tests/UiTests` use a pretend PC in a temporary folder; the second one clicks through the real windows. `tests/smoke-windows.ps1` operates the finished `.exe` on the build machine.
+- To release a new version, change `Version` in `Directory.Build.props` and this README, and push to `main`. The workflow tests, builds and publishes it, and deletes the older release.
+
+## Changelog
+
+- **1.0.0** — Initial release.

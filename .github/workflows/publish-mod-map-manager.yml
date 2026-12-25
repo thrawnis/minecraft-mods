@@ -1,0 +1,99 @@
+# Tests Mod & Map Manager on Windows, builds the .exe, operates it once like a
+# person would, and publishes it as a GitHub Release when its version is new.
+name: publish-mod-map-manager
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/mod-map-manager/**"
+      - ".github/workflows/publish-mod-map-manager.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-mod-map-manager
+
+defaults:
+  run:
+    working-directory: tools/mod-map-manager
+
+env:
+  AVALONIA_TELEMETRY_OPTOUT: 1
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MMM_USER: ${{ github.repository_owner }}
+          MMM_SAVE_CATALOG: ${{ runner.temp }}\catalog.json
+        run: |
+          dotnet test tests/CoreTests --logger "console;verbosity=normal"
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet test tests/UiTests --logger "console;verbosity=normal"
+
+      - name: Build the .exe
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          dotnet publish src/App -c Release -r win-x64 -o out
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item out/ModMapManager.exe "dist/ModMapManager-$version.exe"
+          Get-ChildItem out, dist | Format-Table Name, Length
+
+      - name: Operate the finished .exe
+        run: ./tests/smoke-windows.ps1 -Exe (Get-Item dist/*.exe).FullName -User "${{ github.repository_owner }}" -Catalog "${{ runner.temp }}\catalog.json" -Shots "${{ runner.temp }}\shots"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}\shots
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: tools/mod-map-manager/dist
+          retention-days: 1
+
+  release:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: exe
+      - name: Publish the release and delete older ones
+        run: |
+          EXE=$(ls ModMapManager-*.exe); VERSION=${EXE#ModMapManager-}; VERSION=${VERSION%.exe}
+          TAG="mod-map-manager-v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "Release $TAG already exists; nothing to do."; exit 0; fi
+          cat > notes.md <<NOTES
+          A Windows app that installs, updates, backs up and removes your Minecraft mods, resource packs and worlds.
+
+          **Install:** download \`${EXE}\` and double-click it. Nothing else is needed.
+
+          Windows may say it doesn't know the app: choose **More info**, then **Run anyway**. See \`tools/mod-map-manager/README.md\` for why, and for how to use it.
+          NOTES
+          sed -i 's/^          //' notes.md
+          gh release create "$TAG" "$EXE" --title "Mod & Map Manager ${VERSION}" --notes-file notes.md
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^mod-map-manager-v' | grep -vx "$TAG" | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done || true

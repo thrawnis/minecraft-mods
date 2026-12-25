@@ -1,6 +1,6 @@
 # Minecraft Mods
 
-A collection of Minecraft **Java Edition** mods, resource (texture) packs and maps. Mods are in `mods/`, maps and worlds in `worlds/`, and resource packs in `texture-packs/`. Each project has its own folder, and its README explains how to install and use it.
+A collection of Minecraft **Java Edition** mods, resource (texture) packs and maps. Mods are in `mods/`, maps and worlds in `worlds/`, resource packs in `texture-packs/`, and Windows tools in `tools/`. Each project has its own folder, and its README explains how to install and use it.
 
 ## Mods & packs
 
@@ -21,3 +21,4 @@ A collection of Minecraft **Java Edition** mods, resource (texture) packs and ma
 | Knott's Berry Farm | World + datapack | Real-size Knott's Berry Farm (Ghost Town, Boardwalk, Camp Snoopy, Independence Hall, Soak City; ready-made download, or build it with Arnis), with walk-in buildings, 10 stations, map menu and tour signs | 26.1 | None | [`worlds/knotts-berry-farm/`](worlds/knotts-berry-farm/) |
 | Las Vegas Strip | World + datapack | Real-size Las Vegas Boulevard from the Welcome sign to the Strat, with the Sphere and Allegiant Stadium (ready-made download, or build it with Arnis), with walk-in buildings, 20 stations, map menu and tour signs | 26.1 | None | [`worlds/las-vegas-strip/`](worlds/las-vegas-strip/) |
 | San Francisco | World + datapack | Real-size San Francisco north shore, from the Golden Gate Bridge to Fisherman's Wharf, Pier 39 and Alcatraz (ready-made download, or build it with Arnis), with walk-in buildings, 16 stations, map menu and tour signs | 26.1 | None | [`worlds/sf-golden-gate/`](worlds/sf-golden-gate/) |
+| Mod & Map Manager | Windows app | Shows the mods, resource packs and worlds on your GitHub next to what's on your PC, and installs, updates, backs up and removes them | Any | Fabric (set up for you) | [`tools/mod-map-manager/`](tools/mod-map-manager/) |

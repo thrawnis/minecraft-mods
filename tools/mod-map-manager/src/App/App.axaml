@@ -1,0 +1,50 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ModMapManager.App.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Bg">#F3F5F3</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#DDE2DE</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#18201B</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#566159</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#1F7A4D</SolidColorBrush>
+          <SolidColorBrush x:Key="AccentHover">#18643F</SolidColorBrush>
+          <SolidColorBrush x:Key="OnAccent">#FFFFFF</SolidColorBrush>
+          <SolidColorBrush x:Key="Soft">#E3F1E9</SolidColorBrush>
+          <SolidColorBrush x:Key="SoftInk">#17603C</SolidColorBrush>
+          <SolidColorBrush x:Key="Warn">#FFF3DC</SolidColorBrush>
+          <SolidColorBrush x:Key="WarnInk">#7A4A00</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#FCE6E4</SolidColorBrush>
+          <SolidColorBrush x:Key="BadInk">#9B2318</SolidColorBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Bg">#151917</SolidColorBrush>
+          <SolidColorBrush x:Key="Card">#1F2522</SolidColorBrush>
+          <SolidColorBrush x:Key="Line">#333B36</SolidColorBrush>
+          <SolidColorBrush x:Key="Ink">#EEF3F0</SolidColorBrush>
+          <SolidColorBrush x:Key="Muted">#A5B1AA</SolidColorBrush>
+          <SolidColorBrush x:Key="Accent">#5CC792</SolidColorBrush>
+          <SolidColorBrush x:Key="AccentHover">#79D6A7</SolidColorBrush>
+          <SolidColorBrush x:Key="OnAccent">#0C2517</SolidColorBrush>
+          <SolidColorBrush x:Key="Soft">#20382B</SolidColorBrush>
+          <SolidColorBrush x:Key="SoftInk">#9FE3C0</SolidColorBrush>
+          <SolidColorBrush x:Key="Warn">#3B2E14</SolidColorBrush>
+          <SolidColorBrush x:Key="WarnInk">#FFD58A</SolidColorBrush>
+          <SolidColorBrush x:Key="Bad">#42201D</SolidColorBrush>
+          <SolidColorBrush x:Key="BadInk">#FFB4AB</SolidColorBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#1F7A4D" />
+        <ColorPaletteResources x:Key="Dark" Accent="#5CC792" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://ModMapManager/Styles.axaml" />
+  </Application.Styles>
+</Application>

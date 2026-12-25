@@ -1,0 +1,217 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a="using:ModMapManager.App" xmlns:c="using:ModMapManager.Core"
+        x:Class="ModMapManager.App.MainWindow" x:DataType="a:MainVm"
+        Title="Mod &amp; Map Manager" Icon="avares://ModMapManager/Assets/icon.png"
+        Width="1060" Height="760" MinWidth="760" MinHeight="520" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Bg}" FontFamily="fonts:Inter#Inter">
+
+  <Window.DataTemplates>
+    <DataTemplate x:DataType="a:CardVm">
+      <Border Classes="card" Margin="0,0,0,10">
+        <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="14">
+          <Border Width="44" Height="44" CornerRadius="9" Background="{DynamicResource Soft}" VerticalAlignment="Top">
+            <PathIcon Data="{Binding Kind, Converter={x:Static a:Convert.Icon}}" Width="24" Height="24" Foreground="{DynamicResource SoftInk}" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="name" Text="{Binding Name}" />
+              <TextBlock Classes="muted" Text="{Binding KindText}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="13.5" ToolTip.Tip="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <WrapPanel>
+              <TextBlock Classes="muted" Text="{Binding Meta}" VerticalAlignment="Center" />
+              <Button Classes="link" Content="How to use it" Command="{Binding ReadMoreCommand}" Margin="6,0,0,0" ToolTip.Tip="Opens the instructions on GitHub" />
+            </WrapPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6" Width="168">
+            <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding Variant}" IsVisible="{Binding HasVariants}" HorizontalAlignment="Stretch" AutomationProperties.Name="Style" />
+            <Button Classes="main" Classes.done="{Binding IsInstalled}" Content="{Binding Button}" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstall}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            <Button Classes="link" Content="Install a fresh copy" Command="{Binding InstallCommand}" IsVisible="{Binding CanAddCopy}" HorizontalAlignment="Center" ToolTip.Tip="Adds a new, unplayed copy next to the one you have" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="a:ItemVm">
+      <Border Classes="card" Margin="0,0,0,8" Padding="16,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+          <StackPanel Spacing="3" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="name" Text="{Binding Name}" />
+              <Border Classes="tag" IsVisible="{Binding IsMine}"><TextBlock Text="From your GitHub" /></Border>
+            </StackPanel>
+            <TextBlock Classes="muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <ToggleSwitch IsChecked="{Binding Enabled}" IsVisible="{Binding HasSwitch}" AutomationProperties.Name="{Binding SwitchName}" />
+            <Button Content="Back up" Command="{Binding BackUpCommand}" IsVisible="{Binding IsWorld}" />
+            <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Moves it to Backups, so you can bring it back" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="a:ProblemVm">
+      <Border Classes="warn" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Detail}" FontSize="13" TextWrapping="Wrap" />
+          </StackPanel>
+          <Button Grid.Column="1" Classes="main" Content="{Binding FixLabel}" Command="{Binding FixCommand}" IsVisible="{Binding HasFix}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="a:BackupVm">
+      <Border Classes="card" Margin="0,0,0,8" Padding="16,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+          <StackPanel Spacing="3" VerticalAlignment="Center">
+            <TextBlock Classes="name" Text="{Binding Title}" />
+            <TextBlock Classes="muted" Text="{Binding Detail}" />
+          </StackPanel>
+          <Panel Grid.Column="1">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding !Confirming}">
+              <Button Content="{Binding RestoreLabel}" Command="{Binding RestoreCommand}" />
+              <Button Content="Delete" Command="{Binding AskDeleteCommand}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding Confirming}">
+              <TextBlock Text="Delete for good?" VerticalAlignment="Center" />
+              <Button Classes="danger" Content="Yes, delete" Command="{Binding DeleteCommand}" />
+              <Button Content="Keep it" Command="{Binding KeepItCommand}" />
+            </StackPanel>
+          </Panel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <Panel>
+    <!-- First start -->
+    <ScrollViewer IsVisible="{Binding Welcome}">
+      <StackPanel MaxWidth="480" VerticalAlignment="Center" Spacing="14" Margin="24">
+        <Image Source="avares://ModMapManager/Assets/icon.png" Width="72" Height="72" HorizontalAlignment="Left" />
+        <TextBlock Classes="h1" Text="Mod &amp; Map Manager" />
+        <TextBlock TextWrapping="Wrap" Text="Installs and updates the Minecraft mods, resource packs and worlds from your GitHub profile, and looks after the ones already on this PC." />
+        <TextBlock Text="Your GitHub username" FontWeight="SemiBold" Margin="0,8,0,-6" />
+        <TextBox x:Name="UserBox" Text="{Binding UserInput}" PlaceholderText="username" IsEnabled="{Binding Idle}" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,-6,0,0" Text="Only public projects are read. No password or sign-in is needed." />
+        <CheckBox IsChecked="{Binding Notify}" Content="Tell me when there's something new (checks when Windows starts)" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding FoundText}" />
+        <Border Classes="say" Classes.bad="{Binding MessageIsError}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Message}" TextWrapping="Wrap" /></Border>
+        <Button Classes="main" Content="Start" Command="{Binding BeginCommand}" IsEnabled="{Binding Idle}" IsDefault="{Binding Welcome}" Padding="28,10" />
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding Busy}" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <DockPanel IsVisible="{Binding !Welcome}">
+      <!-- Pages, folder and version -->
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="20,10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Get}" Content="{Binding GetTab}" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Get}" />
+            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Pc}" Content="{Binding PcTab}" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Pc}" />
+            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Backups}" Content="Backups" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Backups}" />
+            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Settings}" Content="Settings" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Settings}" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasFolder}" IsEnabled="{Binding Idle}">
+            <ComboBox ItemsSource="{Binding Folders}" SelectedItem="{Binding Folder}" MaxWidth="220" AutomationProperties.Name="Minecraft folder" ToolTip.Tip="Which Minecraft to manage">
+              <ComboBox.ItemTemplate><DataTemplate x:DataType="c:GameFolder"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+            </ComboBox>
+            <TextBlock Text="Version" Classes="muted" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding Games}" SelectedItem="{Binding Game}" AutomationProperties.Name="Minecraft version for mods" ToolTip.Tip="The Minecraft version you play with mods. The app picks the matching files." />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- What's happening -->
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="20,12" IsVisible="{Binding Busy}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="6"><TextBlock Text="{Binding BusyText}" /><ProgressBar Value="{Binding BusyValue}" IsIndeterminate="{Binding BusyUnknown}" /></StackPanel>
+          <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <StackPanel DockPanel.Dock="Top" Margin="20,12,20,0" Spacing="8">
+        <Border Classes="say" Classes.bad="{Binding MessageIsError}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" IsEnabled="{Binding Idle}" />
+            <Button Grid.Column="2" Content="OK" Command="{Binding DismissCommand}" />
+          </Grid>
+        </Border>
+        <Border Classes="say" IsVisible="{Binding AppUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding AppUpdate}" VerticalAlignment="Center" /><Button Grid.Column="1" Classes="main" Content="Update the app" Command="{Binding UpdateAppCommand}" IsEnabled="{Binding Idle}" /></Grid>
+        </Border>
+        <Border Classes="warn" IsVisible="{Binding Warning, Converter={x:Static ObjectConverters.IsNotNull}}"><TextBlock Text="{Binding Warning}" TextWrapping="Wrap" /></Border>
+        <Border Classes="warn" IsVisible="{Binding NoFolder}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12"><TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="Minecraft wasn't found. Start it once from its launcher, or choose its folder yourself." /><Button Grid.Column="1" Classes="main" Content="Choose folder" Command="{Binding AddFolderCommand}" IsEnabled="{Binding Idle}" /></Grid>
+        </Border>
+      </StackPanel>
+
+      <Panel>
+        <!-- Get -->
+        <DockPanel Margin="20,12,0,0" IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Get}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,20,12" IsEnabled="{Binding Idle}">
+            <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding KindFilter}" MinWidth="150" AutomationProperties.Name="Show" />
+            <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search" Width="280" HorizontalAlignment="Left" />
+            <Button Grid.Column="2" Content="Check again" Command="{Binding CheckGitHubCommand}" />
+            <Button Grid.Column="3" Classes="main" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding Updates}" />
+          </Grid>
+          <ScrollViewer>
+            <StackPanel Margin="0,0,20,20" IsEnabled="{Binding Idle}">
+              <TextBlock Classes="muted" Text="{Binding NoCardsText}" IsVisible="{Binding NoCards}" />
+              <ItemsControl ItemsSource="{Binding Cards}" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+
+        <!-- On this PC -->
+        <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Pc}">
+          <StackPanel Margin="20,0,20,20" IsEnabled="{Binding Idle}">
+            <Border Classes="say" IsVisible="{Binding NoProblems}" Margin="0,12,0,0"><TextBlock Text="No problems found." /></Border>
+            <StackPanel IsVisible="{Binding HasProblems}">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Problems" /><Button Grid.Column="1" Classes="main" Content="Fix all" Command="{Binding FixAllCommand}" IsVisible="{Binding CanFixAll}" VerticalAlignment="Center" /></Grid>
+              <ItemsControl ItemsSource="{Binding Problems}" />
+              <TextBlock Classes="muted" Text="Everything a fix replaces or removes goes to Backups." />
+            </StackPanel>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Mods" /><Button Grid.Column="1" Classes="link" Content="Open Minecraft folder" Command="{Binding OpenGameFolderCommand}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
+            <TextBlock Classes="muted" Text="No mods installed." IsVisible="{Binding NoMods}" /><ItemsControl ItemsSource="{Binding Mods}" />
+            <TextBlock Classes="h2" Text="Resource packs" />
+            <TextBlock Classes="muted" Text="No resource packs installed." IsVisible="{Binding NoPacks}" /><ItemsControl ItemsSource="{Binding Packs}" />
+            <TextBlock Classes="h2" Text="Worlds" />
+            <TextBlock Classes="muted" Text="No worlds yet." IsVisible="{Binding NoWorlds}" /><ItemsControl ItemsSource="{Binding Worlds}" />
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Backups -->
+        <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Backups}">
+          <StackPanel Margin="20,12,20,20" IsEnabled="{Binding Idle}">
+            <TextBlock TextWrapping="Wrap" Text="Every change is listed here, with whatever it replaced or removed. Undo puts things back; Restore brings a world back as an extra copy." Margin="0,0,0,12" />
+            <TextBlock Classes="muted" Text="No backups yet." IsVisible="{Binding NoBackups}" />
+            <ItemsControl ItemsSource="{Binding BackupList}" />
+            <TextBlock Classes="muted" Text="{Binding BackupSummary}" Margin="0,6,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Settings -->
+        <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Settings}">
+          <StackPanel Margin="20,0,20,20" MaxWidth="620" HorizontalAlignment="Left" IsEnabled="{Binding Idle}">
+            <TextBlock Classes="h2" Text="GitHub username" />
+            <StackPanel Orientation="Horizontal" Spacing="8"><TextBox Text="{Binding UserInput}" Width="260" AutomationProperties.Name="GitHub username" /><Button Content="Save" Command="{Binding BeginCommand}" /></StackPanel>
+            <TextBlock Classes="h2" Text="Notifications" />
+            <CheckBox IsChecked="{Binding Notify}" Content="Tell me when there's something new (checks when Windows starts)" />
+            <TextBlock Classes="h2" Text="Minecraft folders" />
+            <ItemsControl ItemsSource="{Binding Folders}">
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="c:GameFolder"><StackPanel Margin="0,0,0,8"><TextBlock Text="{Binding Name}" /><TextBlock Classes="muted" Text="{Binding Path}" TextWrapping="Wrap" /></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Add a folder" Command="{Binding AddFolderCommand}" />
+            <TextBlock Classes="h2" Text="Backups" />
+            <Button Content="Open the backup folder" Command="{Binding OpenBackupFolderCommand}" />
+            <TextBlock Classes="muted" Text="{Binding About}" Margin="0,28,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+  </Panel>
+</Window>
