@@ -57,12 +57,19 @@ public class EffectTimers implements ClientModInitializer {
 		effects.sort(Comparator.comparingInt((MobEffectInstance e) -> e.isInfiniteDuration() ? Integer.MAX_VALUE : e.getDuration())
 				.thenComparing(MobEffectInstance::getDescriptionId));
 
+		// Drawn smaller than the rest of the screen: about two thirds, in whole pixels so the text stays sharp.
+		int gui = Math.max(1, mc.getWindow().getGuiScale());
+		float scale = Math.max(1, gui * 2 / 3) / (float) gui;
+		int screen = (int) (g.guiHeight() / scale), hotbar = (int) (HOTBAR / scale), chat = (int) (CHAT / scale);
+		g.pose().pushMatrix();
+		g.pose().scale(scale, scale);
+
 		// With very many effects, switch to small rows without names so they all fit.
-		boolean small = effects.size() * 24 > g.guiHeight() - HOTBAR - MARGIN;
+		boolean small = effects.size() * 24 > screen - hotbar - MARGIN;
 		int row = small ? 12 : 24, icon = small ? 9 : 18;
 		int height = effects.size() * row;
 		// Halfway down the screen, or a bit higher so they don't cover chat messages.
-		int y = Math.max(MARGIN, Math.min((g.guiHeight() - height) / 2, g.guiHeight() - CHAT - height));
+		int y = Math.max(MARGIN, Math.min((screen - height) / 2, screen - chat - height));
 
 		float tickRate = mc.level.tickRateManager().tickrate();
 		List<String> lines = new ArrayList<>();
@@ -84,6 +91,7 @@ public class EffectTimers implements ClientModInitializer {
 			lines.add(name.getString() + " " + time);
 			y += row;
 		}
+		g.pose().popMatrix();
 		shown = lines;
 	}
 

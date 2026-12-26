@@ -15,7 +15,7 @@ Shows your potion effects on the **left side of the screen**, each with its icon
 | **Minecraft version** | Java Edition, any 26.x (one jar for all of them) |
 | **Mod loader** | Fabric Loader 0.19.5 or newer |
 | **Java version** | 25 (bundled with the Minecraft launcher) |
-| **Mod version** | 1.0.0 |
+| **Mod version** | 1.1.0 |
 | **Side** | Client only. Install it in your own game; servers don't need it. |
 
 ## Dependencies
@@ -47,7 +47,7 @@ Fabric is a free mod loader. It adds a separate **fabric-loader** profile to the
 ### Step 2: Add the mod files
 
 1. **Download Fabric API** (needed by almost every Fabric mod) from https://modrinth.com/mod/fabric-api: open the **Versions** tab and download the file for your Minecraft version. If it's already in your `mods` folder, you don't need another copy.
-2. **Download the Effect Timers jar:** `effect-timers-1.0.0.jar` from `release/`. The same file works on every Minecraft 26.x.
+2. **Download the Effect Timers jar:** `effect-timers-1.1.0.jar` from `release/`. The same file works on every Minecraft 26.x.
 3. **Put both jars** (Fabric API and Effect Timers) into your `mods` folder. Don't unzip them. Create the folder if it doesn't exist:
    - **Windows:** press **Win + R**, type `%APPDATA%\.minecraft\mods`, press Enter.
    - **macOS:** in Finder, **Go → Go to Folder…**, type `~/Library/Application Support/minecraft/mods`.
@@ -78,6 +78,7 @@ There's nothing to press: your effects appear on the left as soon as you have an
 - **All effects count**, not only potions: beacons, golden apples, suspicious stew, Bad Omen and so on, plus effects from other mods.
 - **Only your own effects.** The game doesn't tell you how long other players' effects last.
 - **Minecraft's own icons** in the top right corner stay where they are.
+- **Size:** the list is drawn smaller than the rest of the screen. To make it larger or smaller, change **Options → Video Settings → GUI Scale** (this changes everything else on the screen too).
 - **Many effects at once:** when they no longer fit, the list switches to small rows with just the icon and time. A very long list can reach down behind chat messages.
 - **F3:** the list hides while the debug screen is open, because that text uses the same place.
 - **Hidden effects:** effects a server or command gives you without an icon aren't listed, the same as in the normal game.
@@ -108,4 +109,5 @@ The mod's code is the same for every Minecraft version; only the test entry poin
 
 ## Changelog
 
+- **1.1.0**: The list is smaller, about half to two thirds of its old size.
 - **1.0.0**: First release. Potion effects with their time left on the left side of the screen.

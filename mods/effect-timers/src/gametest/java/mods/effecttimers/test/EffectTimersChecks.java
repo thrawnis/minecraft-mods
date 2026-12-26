@@ -46,6 +46,9 @@ final class EffectTimersChecks {
 		for (int i = 0; i < 6; i++) server.runCommand("say chat message " + i);
 		context.waitTicks(10);
 		context.takeScreenshot("3-with-chat");
+		context.getInput().resizeWindow(1280, 720); // a larger GUI scale
+		context.waitTicks(10);
+		context.takeScreenshot("3-larger-window");
 
 		context.runOnClient(toggleHud::accept);
 		context.waitTicks(5);
