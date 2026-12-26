@@ -90,12 +90,12 @@ There's nothing to press: the percentages show as soon as you're in a world.
 
 ## How it was tested
 
-Automated in-game tests started a real game in 26.1 and 26.2, gave the player damaged and new tools, weapons, a shield and armour, and checked that:
+Automated in-game tests ran the released jar in a real game on 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, gave the player damaged and new tools, weapons, a shield and armour, and checked that:
 - the percentages are right (half used reads 50%, one use down reads 99%, one use left reads 1%), new items and blocks get no label
 - labels are drawn on the hotbar and in the inventory screen (screenshots checked by eye too)
 - the four worn armour pieces show next to the hotbar, disappear when you take them off, and hide and come back with **F1**
 
-The 26.3 jar is built against 26.3, which uses the same game code the mod hooks into, but the 26.3 game couldn't open a window in the test environment, so it wasn't run there.
+On all of these versions, the same checks passed.
 
 ## Building from source
 
@@ -116,7 +116,7 @@ xvfb-run -a ./gradlew runClientGameTest -Pmc=26.4.1   # Linux without a display
 
 **How it works:** every item slot the game draws goes through one method (`GuiGraphicsExtractor.itemDecorations`, which draws the stack count and durability bar). A mixin adds the percentage at the end of it. The armour row is a HUD element attached after the hotbar with Fabric API.
 
-**Project layout:** the mod's code is the same for every supported Minecraft version (`src/`). Only the test entry point differs (`versioned/`), because hiding the HUD changed in 26.2. To add a version, add it to `targets` in `build.gradle`, build, and run the tests.
+**Project layout:** the mod's code is the same for every supported Minecraft version (`src/`). Only the test entry point differs (`versioned/`), because hiding the HUD changed in 26.2. To test another version, add it to `fabricApis` in `build.gradle` and run the tests.
 
 ## Changelog
 

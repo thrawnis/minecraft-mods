@@ -125,9 +125,11 @@ Run the automated in-game tests (they start a real client, a singleplayer world 
 xvfb-run -a ./gradlew runClientGameTest -Pmc=26.4.1   # Linux without a display
 ```
 
-On a Linux machine without a graphics card, 26.3 needs Mesa's software Vulkan driver (`mesa-vulkan-drivers`) because its new renderer can't open an OpenGL window under Xvfb.
+On a Linux machine without a graphics card, set `SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=0` so 26.4 can open its window under Xvfb.
 
-**Project layout:** shared code is in `src/`. The few pieces that differ between Minecraft versions are in `versioned/mc26.1/` and `versioned/mc26.2+/`. To add a new Minecraft version, add it to `targets` in `build.gradle` (with its Fabric API version from https://fabricmc.net/develop), build it, and run the tests.
+The same released jar passed these tests on 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
+
+**Project layout:** the code is in `src/`. The one piece that differs between Minecraft versions (seeing out from inside blocks) has two small mixins, and `MixinChooser` picks the right one when the game starts. Only the test entry point is in `versioned/`. To test another version, add it to `fabricApis` in `build.gradle`.
 
 ## Changelog
 

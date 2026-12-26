@@ -15,7 +15,7 @@ _Fan-made map, not affiliated with Disney._
 | | |
 |---|---|
 | **Type** | World (generated on your computer) + datapack |
-| **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
+| **Minecraft version** | Java Edition, any 26.x |
 | **Generator** | Arnis 3.4.0 or newer |
 | **Datapack version** | 1.2.0 |
 | **Mode** | Creative (sightseeing) |
@@ -41,7 +41,7 @@ A ready-to-play copy is built automatically on GitHub. It's already converted fo
 
 1. On this repository's GitHub page, click **Releases** (right-hand side), open **disneyland-world-v1.2.0** and download `disneyland-world-1.2.0.zip` (about 25 MB).
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/Disneyland/level.dat`.
-3. Open Minecraft **26.1**, click **Singleplayer**, and open **Disneyland**.
+3. Open Minecraft (any **26.x**), click **Singleplayer**, and open **Disneyland**.
 
 Map data © OpenStreetMap contributors, available under the Open Database License (ODbL).
 
@@ -77,7 +77,7 @@ It takes several minutes to half an hour. When it's done, there's a new world fo
 
 Arnis saves worlds in an older Minecraft format. Converting it once, before playing, avoids heavy lag and freezes.
 
-1. Open Minecraft **26.1** and click **Singleplayer**.
+1. Open Minecraft (any **26.x**) and click **Singleplayer**.
 2. Click the new **Arnis World** once to select it (don't open it), then click **Edit**.
 3. Change **World Name** to **Disneyland**.
 4. Click **Optimize World**, leave **Erase Cached Data** unticked, and click **Create Backup and Optimize**. Wait for it to finish.
@@ -135,7 +135,7 @@ You can also open the menu anywhere with `/function dl:menu`, or go straight to 
 
 - **Station and sign positions** come from my own coordinates. Each one looks for solid ground within 24 blocks, avoiding roofs, but some may land a little off; use the move command above.
 - **Rides don't move.** Attractions are buildings and tracks shaped from the map data; there are no working rides.
-- **Newer Minecraft versions:** the datapack allows newer versions, but it was only tested in 26.1.
+- **Newer Minecraft versions:** Minecraft upgrades the world the first time you open it, which can't be undone, so keep the zip if you also play an older version. If it asks whether to join the world now, choose **Yes**. Tested: the datapack was tested on 26.1, 26.2, 26.3, 26.4 and 26.4.1 servers, and every station was visited in a real game on 26.4.1.
 
 ## How it works
 

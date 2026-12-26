@@ -26,7 +26,7 @@ You build the world on your own computer with [Arnis](https://github.com/louis-e
 | | |
 |---|---|
 | **Type** | World (generated on your computer) + datapack |
-| **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
+| **Minecraft version** | Java Edition, any 26.x |
 | **Generator** | Arnis 3.4.0 or newer |
 | **Datapack version** | 2.2.0 |
 | **Mode** | Creative (sightseeing) |
@@ -53,7 +53,7 @@ A ready-to-play copy is built automatically on GitHub. All seven areas are in it
 
 1. On this repository's GitHub page, click **Releases** (right-hand side), open **la-nyc-world-v2.2.0** and download `la-nyc-world-2.2.0.zip` (about 650 MB; about 1.3 GB once unzipped).
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/LA and NYC/level.dat`.
-3. Open Minecraft **26.1**, click **Singleplayer**, and open **LA and NYC**.
+3. Open Minecraft (any **26.x**), click **Singleplayer**, and open **LA and NYC**.
 
 The memory, graphics card and view-distance tips in **If it runs slowly or freezes** still help on this big world.
 
@@ -115,7 +115,7 @@ If an older version is in that folder (`la-nyc-teleport-1.0.0.zip` or `-2.0.0.zi
 
 ### Step 4: Play
 
-**Before the first time you play, convert the world:** in Minecraft **26.1**, go to **Singleplayer**, select **LA and NYC**, then click **Edit → Optimize World → Create Backup and Optimize**, and wait for it to finish. See *If it runs slowly or freezes* below for why. Then open **LA and NYC**.
+**Before the first time you play, convert the world:** in Minecraft (any **26.x**), go to **Singleplayer**, select **LA and NYC**, then click **Edit → Optimize World → Create Backup and Optimize**, and wait for it to finish. See *If it runs slowly or freezes* below for why. Then open **LA and NYC**.
 
 A few seconds after it loads, chat says **"LA & NYC: stations and tour signs are ready."** You start in Hollywood, by the station on Hollywood Blvd. Press its button to open the map menu.
 
@@ -158,7 +158,7 @@ This is a very big world:
 Do these, in order:
 
 1. **Convert the whole world once, before playing (most important).** Skip this if you downloaded the ready-made world: it's already converted. This is what the "needs to be upgraded" message is about.
-   1. Open Minecraft 26.1 and click **Singleplayer**.
+   1. Open Minecraft (any **26.x**) and click **Singleplayer**.
    2. Click **LA and NYC** once to select it (don't open it), then click **Edit**.
    3. Click **Optimize World**. Leave **Erase Cached Data** unticked.
    4. Click **Create Backup and Optimize**, then wait until it finishes. It shows a count of upgraded chunks.
@@ -184,7 +184,7 @@ If it still freezes after all of this, the world itself has to be made lighter, 
   `hollywood`, `hollywood_sign`, `griffith`, `downtown`, `lax`, `theme_building`, `times_square`, `empire_state`, `central_park`, `liberty`.
 - **Teleport without the menu:** `/function lanyc:go/<station>`, for example `/function lanyc:go/liberty`.
 - **Where things are placed:** stations and signs look for solid ground within 24 blocks of the landmark, avoiding roofs and wall tops. The **Empire State roof** station is placed on top of the building on purpose.
-- **Opening the world in a newer version** (26.2, 26.3) should also work. The datapack allows newer versions, but it was only tested in 26.1.
+- **Newer Minecraft versions:** Minecraft upgrades the world the first time you open it, which can't be undone, so keep the zip if you also play an older version. If it asks whether to join the world now, choose **Yes**. Tested: the datapack was tested on 26.1, 26.2, 26.3, 26.4 and 26.4.1 servers, and every station was visited in a real game on 26.4.1. The ready-made world was opened on 26.4.1 too.
 - **Adding more places later:** run Arnis again with the same `--one-world --world-name="LA and NYC"` and a new `--bbox`. New areas join the same world at their real positions.
 
 ## How it works

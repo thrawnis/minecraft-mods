@@ -26,7 +26,7 @@ Everything uses plain Minecraft parts: buttons, levers, item frames, redstone, s
 | | |
 |---|---|
 | **Type** | Map: a ready-made world, plus a datapack to add the rooms to any world |
-| **Minecraft version** | Java Edition 26.1 (tested in 26.1) |
+| **Minecraft version** | Java Edition, any 26.x |
 | **Mod loader** | None needed |
 | **Version** | 1.0.0 |
 | **Players** | 1 or more (singleplayer, LAN or server) |
@@ -47,7 +47,7 @@ There are two ways to get it. Use **one**.
    - **Windows:** press **Win + R**, type `%APPDATA%\.minecraft\saves`, press Enter.
    - **macOS:** in Finder, **Go → Go to Folder…**, type `~/Library/Application Support/minecraft/saves`.
    - **Linux:** `~/.minecraft/saves`
-4. Start Minecraft **26.1**, click **Singleplayer**, and open **Escape Rooms**.
+4. Start Minecraft (any **26.x**), click **Singleplayer**, and open **Escape Rooms**.
 
 The world is already set up:
 - adventure mode, so you can't break your way out
@@ -110,7 +110,7 @@ If you lose the items, type `/trigger esc_restart` (works without cheats); resta
 - **Multiplayer:** players share the rooms. If two people use the same levers or item frames at the same time they'll get in each other's way, so take turns or work together. Keys, keypad codes, hints and times are per player.
 - **Datapack version, in a normal world:** the timer and rooms only apply to players inside the rooms' area. Players elsewhere in the world aren't affected.
 - **Hide the leaderboard:** `/scoreboard objectives setdisplay sidebar` (needs cheats). Show it again with `/scoreboard objectives setdisplay sidebar esc_board`.
-- **Newer Minecraft versions:** the datapack allows newer versions, but it was only tested in 26.1.
+- **Newer Minecraft versions:** Minecraft upgrades the world the first time you open it, which can't be undone, so keep the zip if you also play an older version. If it asks whether to join the world now, choose **Yes**. Tested: the released world was opened, and the whole map played by the test bot, on 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
 
 ## How it was tested
 

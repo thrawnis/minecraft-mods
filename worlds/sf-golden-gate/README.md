@@ -14,7 +14,7 @@ A real-size Minecraft world of **San Francisco's north shore**: the Golden Gate 
 | | |
 |---|---|
 | **Type** | World (ready-made download, or generated on your computer) + datapack |
-| **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
+| **Minecraft version** | Java Edition, any 26.x |
 | **Generator** | Arnis 3.4.0 or newer |
 | **Datapack version** | 1.0.2 |
 | **Mode** | Creative (sightseeing) |
@@ -42,7 +42,7 @@ A ready-to-play copy is built automatically on GitHub. It's already converted fo
 
 1. On this repository's GitHub page, click **Releases** (right-hand side), open **sf-golden-gate-world-v1.0.2** and download `sf-golden-gate-world-1.0.2.zip` (a few hundred MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b sf-golden-gate-world-1.0.2.zip.part00 + sf-golden-gate-world-1.0.2.zip.part01 sf-golden-gate-world-1.0.2.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat sf-golden-gate-world-1.0.2.zip.part* > sf-golden-gate-world-1.0.2.zip`.
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/San Francisco/level.dat`.
-3. Open Minecraft **26.1**, click **Singleplayer**, and open **San Francisco**.
+3. Open Minecraft (any **26.x**), click **Singleplayer**, and open **San Francisco**.
 
 Map data © OpenStreetMap contributors, available under the Open Database License (ODbL).
 
@@ -78,7 +78,7 @@ When it's done, there's a new world folder called **Arnis World 1** (or 2, 3…)
 
 Arnis saves worlds in an older Minecraft format. Converting it once, before playing, avoids heavy lag and freezes.
 
-1. Open Minecraft **26.1** and click **Singleplayer**.
+1. Open Minecraft (any **26.x**) and click **Singleplayer**.
 2. Click the new **Arnis World** once to select it (don't open it), then click **Edit**.
 3. Change **World Name** to **San Francisco**.
 4. Click **Optimize World**, leave **Erase Cached Data** unticked, and click **Create Backup and Optimize**. Wait for it to finish.
@@ -139,7 +139,7 @@ You can also open the menu anywhere with `/function sfgg:menu`, or go straight t
 
 - **Station and sign positions** come from OpenStreetMap coordinates. Each one looks for open ground nearby, avoiding roofs, but some may land a little off; use the move command above.
 - **The Golden Gate Bridge** is shaped from the map data (deck and approaches); its towers and cables are simplified.
-- **Newer Minecraft versions:** the datapack allows newer versions, but it was only tested in 26.1.
+- **Newer Minecraft versions:** Minecraft upgrades the world the first time you open it, which can't be undone, so keep the zip if you also play an older version. If it asks whether to join the world now, choose **Yes**. Tested: the datapack was tested on 26.1, 26.2, 26.3, 26.4 and 26.4.1 servers, and every station was visited in a real game on 26.4.1.
 
 ## How it works
 

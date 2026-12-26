@@ -110,7 +110,7 @@ xvfb-run -a ./gradlew runClientGameTest -Pmc=26.4.1   # Linux without a display
 
 Only one client can run in a test, so the "opponent" is a player created on the client side, and its shield is disabled by playing the shield's real disable sound at its position. This is the same path a server's sound takes.
 
-**Project layout:** the mod's code is the same for every supported Minecraft version (`src/`). Only the test entry point differs (`versioned/`). To add a version, add it to `targets` in `build.gradle`, build, and run the tests.
+**Project layout:** the mod's code is the same for every supported Minecraft version (`src/`). Only the test entry point differs (`versioned/`). To test another version, add it to `fabricApis` in `build.gradle`. The released jar passed the in-game tests on 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1.
 
 ## Changelog
 

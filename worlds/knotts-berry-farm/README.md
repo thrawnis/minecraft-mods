@@ -16,7 +16,7 @@ _Fan-made map, not affiliated with Knott's Berry Farm or Cedar Fair._
 | | |
 |---|---|
 | **Type** | World (ready-made download, or generated on your computer) + datapack |
-| **Minecraft version** | Java Edition 26.1 (the datapack was tested in 26.1) |
+| **Minecraft version** | Java Edition, any 26.x |
 | **Generator** | Arnis 3.4.0 or newer |
 | **Datapack version** | 1.0.0 |
 | **Mode** | Creative (sightseeing) |
@@ -42,7 +42,7 @@ A ready-to-play copy is built automatically on GitHub. It's already converted fo
 
 1. On this repository's GitHub page, click **Releases** (right-hand side), open **knotts-berry-farm-world-v1.0.0** and download `knotts-berry-farm-world-1.0.0.zip` (about 10 MB). If the download is split into `.zip.part00`, `.zip.part01`… files, download them all and join them first: on Windows run `copy /b knotts-berry-farm-world-1.0.0.zip.part00 + knotts-berry-farm-world-1.0.0.zip.part01 knotts-berry-farm-world-1.0.0.zip` in Command Prompt (add more parts with `+`); on macOS or Linux run `cat knotts-berry-farm-world-1.0.0.zip.part* > knotts-berry-farm-world-1.0.0.zip`.
 2. Close Minecraft and unzip it into your saves folder (see the paths in Step 2 below), so you get `saves/Knott's Berry Farm/level.dat`.
-3. Open Minecraft **26.1**, click **Singleplayer**, and open **Knott's Berry Farm**.
+3. Open Minecraft (any **26.x**), click **Singleplayer**, and open **Knott's Berry Farm**.
 
 Map data © OpenStreetMap contributors, available under the Open Database License (ODbL).
 
@@ -78,7 +78,7 @@ When it's done, there's a new world folder called **Arnis World 1** (or 2, 3…)
 
 Arnis saves worlds in an older Minecraft format. Converting it once, before playing, avoids heavy lag and freezes.
 
-1. Open Minecraft **26.1** and click **Singleplayer**.
+1. Open Minecraft (any **26.x**) and click **Singleplayer**.
 2. Click the new **Arnis World** once to select it (don't open it), then click **Edit**.
 3. Change **World Name** to **Knott's Berry Farm**.
 4. Click **Optimize World**, leave **Erase Cached Data** unticked, and click **Create Backup and Optimize**. Wait for it to finish.
@@ -133,7 +133,7 @@ You can also open the menu anywhere with `/function kbf:menu`, or go straight to
 
 - **Station and sign positions** come from OpenStreetMap coordinates. Each one looks for open ground nearby, avoiding roofs, but some may land a little off; use the move command above.
 - **Rides don't move.** Attractions are buildings and tracks shaped from the map data; there are no working rides.
-- **Newer Minecraft versions:** the datapack allows newer versions, but it was only tested in 26.1.
+- **Newer Minecraft versions:** Minecraft upgrades the world the first time you open it, which can't be undone, so keep the zip if you also play an older version. If it asks whether to join the world now, choose **Yes**. Tested: the datapack was tested on 26.1, 26.2, 26.3, 26.4 and 26.4.1 servers, and every station was visited in a real game on 26.4.1. The ready-made world was opened on 26.4.1 too.
 
 ## How it works
 

@@ -105,7 +105,7 @@ The server needs Fabric and the same two jars.
 
 ## How it was tested
 
-The mod was tested in a real game on 26.1, 26.2 and 26.3, each in a world with a 110 × 110 × 30-block slab of stone. The same checks passed on all three:
+The mod was tested in a real game on 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1, each in a world with a 110 × 110 × 30-block slab of stone. The same checks passed on all of them:
 - Fire, a redstone block, and an exploding TNT next to Hyper TNT didn't set it off.
 - Right-clicking it with the Detonator linked it, and right-clicking the air started the strike.
 - Exactly 2,500 TNT dropped, and the strike finished on schedule.
@@ -114,7 +114,7 @@ The mod was tested in a real game on 26.1, 26.2 and 26.3, each in a world with a
 - An unlinked Hyper TNT 20 blocks from the centre survived.
 - The strike released its loaded area afterwards.
 
-**Performance during a strike:** the game averaged 35–40 ms of work per tick (it has 50 ms), with one busiest tick of 0.16–0.29 s. That's a brief hitch, not a lock-up. The test machine has no graphics card, so a normal gaming PC should do at least as well.
+**Performance during a strike:** the game averaged 23–32 ms of work per tick (it has 50 ms), with one busiest tick of 0.10–0.22 s. That's a brief hitch, not a lock-up. The test machine has no graphics card, so a normal gaming PC should do at least as well.
 
 ## Building from source
 
