@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "hitflash",
+	"version": "${version}",
+	"name": "Hit Flash",
+	"description": "Whoever you hit flashes dark red for 0.1, 0.2, 0.3 or 0.5 seconds. Press H to change it.",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["mods.hitflash.HitFlash"]
+	},
+	"mixins": ["hitflash.mixins.json"],
+	"depends": {
+		"fabricloader": ">=${loader}",
+		"minecraft": ">=26.1 <27-",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

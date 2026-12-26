@@ -33,6 +33,7 @@ jobs:
         project:
           - mods/durability-viewer
           - mods/forever-flying
+          - mods/hit-flash
           - mods/hyper-tnt
           - mods/shield-highlighter
           - worlds/escape-rooms/test

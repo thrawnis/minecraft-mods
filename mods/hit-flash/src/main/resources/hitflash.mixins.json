@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"package": "mods.hitflash.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"EquipmentLayerRendererMixin",
+		"LivingEntityMixin",
+		"LivingEntityRendererMixin",
+		"LivingEntityRenderStateMixin",
+		"MultiPlayerGameModeMixin",
+		"OverlayTextureMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

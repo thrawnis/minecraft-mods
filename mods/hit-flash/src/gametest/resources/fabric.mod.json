@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "hitflash-test",
+	"version": "1.0.0",
+	"name": "Hit Flash tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["mods.hitflash.test.HitFlashClientGameTest"]
+	}
+}
