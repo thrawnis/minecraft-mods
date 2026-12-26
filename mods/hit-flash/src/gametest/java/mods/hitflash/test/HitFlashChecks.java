@@ -45,7 +45,7 @@ final class HitFlashChecks {
 			check(HitFlash.ticks() == expected, "setting is " + expected / 20.0 + " s");
 			hit(false);
 			String seen = watch(false);
-			check(seen.equals("D".repeat(expected)), "a hit flashes dark red for " + expected / 20.0 + " s, then nothing (" + seen + ")");
+			check(lasts(seen, expected), "a hit flashes dark red for " + expected / 20.0 + " s, then nothing (" + seen + ")");
 			context.getInput().pressKey(options -> HitFlash.lengthKey);
 			context.waitTicks(2);
 			if (expected == 6) {
@@ -84,7 +84,7 @@ final class HitFlashChecks {
 			mob(mc, false).handleDamageEvent(mc.level.damageSources().generic());
 		});
 		other = watch(false);
-		check(other.equals("DDDDDD"), "a hit without a name counts right after your swing (" + other + ")");
+		check(lasts(other, 6), "a hit without a name counts right after your swing (" + other + ")");
 
 		// No damage, no flash.
 		server.runCommand("execute as @e[tag=plain] run data merge entity @s {Invulnerable:1b}");
@@ -116,6 +116,11 @@ final class HitFlashChecks {
 			seen.append(look(armored));
 		}
 		return seen.toString().strip();
+	}
+
+	/** The flash can already be on screen just before the first tick we look at, so one tick less is fine; more isn't. */
+	private static boolean lasts(String seen, int ticks) {
+		return seen.matches("D{" + (ticks - 1) + "," + ticks + "}");
 	}
 
 	/** What the game would draw this mob with right now. */

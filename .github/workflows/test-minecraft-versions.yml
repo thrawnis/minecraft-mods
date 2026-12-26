@@ -1,4 +1,5 @@
-# Plays every mod and every game world in a real Minecraft client, on every 26.x version.
+# Plays the mods and game worlds in a real Minecraft client, on every 26.x version: only the ones that
+# changed, or all of them when started by hand or when this file changes.
 # When a new 26.x comes out: add it (with its Fabric API version) to the build.gradle files
 # and to the list below.
 name: test-minecraft-versions
@@ -17,29 +18,36 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: test-minecraft-versions
-  cancel-in-progress: true
-
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.pick.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RANGE: ${{ github.event_name == 'push' && format('{0}...{1}', github.event.before, github.sha) || '' }}
+        run: |
+          all=$(ls -d mods/*/ worlds/*/test/ | sed 's|/$||')
+          changed=$([ -n "$RANGE" ] && gh api "repos/$GITHUB_REPOSITORY/compare/$RANGE" --jq '.files[].filename' | grep -v 'README\.md$' || true)
+          picked=$(for p in $all; do if grep -q "^${p%/test}/" <<< "$changed"; then echo "$p"; fi; done)
+          if [ -z "$picked" ] || grep -q '^\.github/workflows/test-minecraft-versions\.yml$' <<< "$changed"; then picked=$all; fi
+          echo "$picked"
+          echo "projects=$(jq -Rnc '[inputs]' <<< "$picked")" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: pick
     name: ${{ matrix.project }} on ${{ matrix.mc }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 14 # Maven Central refuses more at once
       matrix:
         mc: ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"]
-        project:
-          - mods/durability-viewer
-          - mods/effect-timers
-          - mods/forever-flying
-          - mods/hit-flash
-          - mods/hyper-tnt
-          - mods/shield-highlighter
-          - worlds/escape-rooms/test
-          - worlds/maze-tower/test
-          - worlds/parkour-through-the-worlds/test
+        project: ${{ fromJSON(needs.pick.outputs.projects) }}
     env:
       SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER: "0" # the virtual screen has no sRGB mode, which 26.4 asks for
       LIBGL_ALWAYS_SOFTWARE: "1"
@@ -52,13 +60,22 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+      - name: Reuse earlier downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/fabric-loom
+            ~/.gradle/wrapper
+          key: gradle-${{ matrix.mc }}-${{ hashFiles('mods/durability-viewer/build.gradle') }}
+          restore-keys: gradle-${{ matrix.mc }}-
       - name: Install a virtual screen
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 libgl1
 
       - name: Download Minecraft and compile
         run: |
           # Maven Central sometimes refuses busy build machines for a moment
-          for i in 1 2 3 4; do ./gradlew compileGametestJava -Pmc=${{ matrix.mc }} --console=plain && exit 0; sleep $((i * 30)); done; exit 1
+          for i in 1 2 3 4 5 6 7; do ./gradlew compileGametestJava -Pmc=${{ matrix.mc }} --console=plain && exit 0; sleep $((i * 30 + RANDOM % 30)); done; exit 1
 
       - name: Play it
         run: xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest -Pmc=${{ matrix.mc }} --console=plain 2>&1 | tee test.log | grep -vE "ALSA|authlib|^\s+at "; exit ${PIPESTATUS[0]}
