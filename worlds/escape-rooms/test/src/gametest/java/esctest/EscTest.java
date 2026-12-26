@@ -14,7 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.phys.Vec3;
 
@@ -36,7 +36,7 @@ public class EscTest implements FabricClientGameTest {
 		boolean make = System.getProperty("esctest.makeworld", "").length() > 0;
 		TestWorldSave save;
 		try (TestSingleplayerContext sp = make ? context.worldBuilder().adjustSettings(s -> s.setName("Escape Rooms")).create() : context.worldBuilder().create()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			save = sp.getWorldSave();
 		}
 		JsonObject sol;
@@ -49,13 +49,13 @@ public class EscTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 		try (TestSingleplayerContext sp = save.open()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			TestServerContext server = sp.getServer();
 			for (String c : SETTINGS) server.runCommand(c);
 			server.runCommand("execute as @p at @p run function esc:build");
 			context.waitFor(mc -> mc.player.getY() > 140, 2400);
 			context.waitTicks(60);
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			check(server.computeOnServer(s -> s.getCommandStorage().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("esc", "state")).contains("built")), "rooms built");
 			if (make) {
 				server.runCommand("execute as @p at @p run setworldspawn ~ ~ ~ -90");
@@ -85,7 +85,7 @@ public class EscTest implements FabricClientGameTest {
 
 	static void solve(ClientGameTestContext context, TestServerContext server, JsonObject sol, boolean make) {
 		BlockPos origin = server.computeOnServer(s -> {
-			Marker m = (Marker) s.overworld().getEntities(EntityType.MARKER, e -> e.entityTags().contains("esc_origin")).get(0);
+			Marker m = (Marker) s.overworld().getEntities(EntityTypeTest.forClass(Marker.class), e -> e.entityTags().contains("esc_origin")).get(0);
 			return m.blockPosition();
 		});
 		System.out.println("[esctest] origin " + origin);
@@ -133,10 +133,10 @@ public class EscTest implements FabricClientGameTest {
 				}
 				case "dialog" -> {
 					context.waitTicks(5);
-					String screen = context.computeOnClient(mc -> mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
+					String screen = context.computeOnClient(EscTest::openScreen);
 					if (!make) context.takeScreenshot("keypad-room-" + score(server, "esc_cp"));
 					check(screen.toLowerCase().contains("dialog"), "the keypad button opens the keypad (" + screen + ")");
-					context.runOnClient(mc -> mc.setScreen(null));
+					context.setScreen(() -> null);
 					context.waitTicks(2);
 				}
 				case "code" -> {
@@ -260,8 +260,9 @@ public class EscTest implements FabricClientGameTest {
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
+		answerQuestions();
 		try (TestSingleplayerContext sp = save.open()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			context.waitTicks(40);
 			TestServerContext server = sp.getServer();
 			check(context.computeOnClient(mc -> mc.player.getY() > 149), "you start up in the lobby (y=" + context.computeOnClient(mc -> mc.player.getY()) + ")");
@@ -283,5 +284,70 @@ public class EscTest implements FabricClientGameTest {
 	static void check(boolean ok, String what) {
 		if (!ok) throw new AssertionError("FAILED: " + what);
 		System.out.println("[esctest] PASS: " + what);
+	}
+
+	/** Name of the open screen; the game keeps it in Minecraft or, in newer versions, in Gui. */
+	static String openScreen(net.minecraft.client.Minecraft mc) {
+		for (Object holder : new Object[] {mc, mc.gui}) {
+			for (var f : holder.getClass().getDeclaredFields()) {
+				if (f.getType() != net.minecraft.client.gui.screens.Screen.class || !f.getName().equals("screen")) continue;
+				try {
+					f.setAccessible(true);
+					Object screen = f.get(holder);
+					return screen == null ? "none" : screen.getClass().getSimpleName();
+				} catch (ReflectiveOperationException e) {
+					throw new RuntimeException(e);
+				}
+			}
+		}
+		throw new AssertionError("can't tell which screen is open");
+	}
+
+	/** The Fabric API call for this was renamed in 26.2. */
+	static void waitForChunks(TestSingleplayerContext sp) {
+		try {
+			Object view;
+			try {
+				view = TestSingleplayerContext.class.getMethod("getClientLevel").invoke(sp);
+			} catch (NoSuchMethodException e) {
+				view = TestSingleplayerContext.class.getMethod("getConnection").invoke(sp);
+			}
+			for (var m : view.getClass().getMethods()) {
+				if (m.getName().equals("waitForChunksRender") && m.getParameterCount() == 0) {
+					m.setAccessible(true);
+					m.invoke(view);
+					return;
+				}
+			}
+			throw new AssertionError("no waitForChunksRender in " + view.getClass());
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/** Opening a world from an older version asks something first: print it and press the first button, like a player. */
+	static void answerQuestions() {
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (mc.level != null || mc.getWindow() == null) return;
+			for (Object holder : new Object[] {mc, mc.gui}) {
+				for (var f : holder.getClass().getDeclaredFields()) {
+					if (f.getType() != net.minecraft.client.gui.screens.Screen.class || !f.getName().equals("screen")) continue;
+					try {
+						f.setAccessible(true);
+						if (!(f.get(holder) instanceof net.minecraft.client.gui.screens.ConfirmScreen screen)) continue;
+						System.out.println("[question] " + screen.getNarrationMessage().getString());
+						for (var c : screen.children()) {
+							if (c instanceof net.minecraft.client.gui.components.Button b) {
+								System.out.println("[question] pressing: " + b.getMessage().getString());
+								b.onPress(null);
+								return;
+							}
+						}
+					} catch (ReflectiveOperationException e) {
+						throw new RuntimeException(e);
+					}
+				}
+			}
+		});
 	}
 }

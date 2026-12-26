@@ -12,10 +12,10 @@ Highlights only show for players you can actually see. There's no outline throug
 | | |
 |---|---|
 | **Type** | Mod |
-| **Minecraft version** | Java Edition 26.1.x, 26.2, 26.3 (one jar per version) |
+| **Minecraft version** | Java Edition, any 26.x (one jar for all of them) |
 | **Mod loader** | Fabric Loader 0.19.5 or newer |
 | **Java version** | 25 (bundled with the Minecraft launcher) |
-| **Mod version** | 1.0.0 |
+| **Mod version** | 1.1.0 |
 | **Side** | Client only. Install it in your own game; servers don't need it. |
 
 ## Dependencies
@@ -31,29 +31,23 @@ Three steps: install Fabric once, add the two mod files, then start the game wit
 
 Fabric is a free mod loader. It adds a separate **fabric-loader** profile to the Minecraft launcher, and your normal (unmodded) profile keeps working as before.
 
-1. **Run Minecraft once without mods** for the version you want (for example 26.1), then close it. This makes sure the game and your `.minecraft` folder exist.
+1. **Run Minecraft once without mods** for the version you want (for example 26.4.1), then close it. This makes sure the game and your `.minecraft` folder exist.
 2. **Download the Fabric installer** from https://fabricmc.net/use/installer/
    - **Windows:** click **Download for Windows** (an `.exe`).
    - **macOS / Linux:** click **Download universal JAR** (a `.jar`). You need Java to open it; if double-clicking does nothing, install Java 25 from https://adoptium.net/ and try again, or run `java -jar fabric-installer-*.jar` in a terminal.
 3. **Run the installer** and on the **Client** tab:
-   - **Minecraft Version:** choose the version you play (e.g. 26.1).
+   - **Minecraft Version:** choose the version you play (e.g. 26.4.1).
    - **Loader Version:** leave it on the newest.
    - **Launcher Location:** leave the default.
    - Keep **Create profile** ticked.
    - Click **Install**, wait for "Successfully installed", then close the installer.
-4. **Open the Minecraft launcher.** Next to the **Play** button, pick the new **fabric-loader-26.1** profile (the number matches your version). If you don't see it, look under **Installations** and make sure it's enabled.
+4. **Open the Minecraft launcher.** Next to the **Play** button, pick the new **fabric-loader-26.4.1** profile (the number matches your version). If you don't see it, look under **Installations** and make sure it's enabled.
 5. Click **Play** once to check it starts, then close the game. This also creates the `mods` folder.
 
 ### Step 2: Add the mod files
 
 1. **Download Fabric API** (needed by almost every Fabric mod) from https://modrinth.com/mod/fabric-api: open the **Versions** tab and download the file for your Minecraft version. If it's already in your `mods` folder, you don't need another copy.
-2. **Pick the Shield Highlighter jar for your Minecraft version** from `release/`:
-
-   | Minecraft version | File |
-   |---|---|
-   | 26.1, 26.1.1, 26.1.2 | `shield-highlighter-1.0.0+mc26.1.jar` |
-   | 26.2 | `shield-highlighter-1.0.0+mc26.2.jar` |
-   | 26.3 | `shield-highlighter-1.0.0+mc26.3.jar` |
+2. **Download the Shield Highlighter jar:** `shield-highlighter-1.1.0.jar` from `release/`. The same file works on every Minecraft 26.x.
 
 3. **Put both jars** (Fabric API and Shield Highlighter) into your `mods` folder. Don't unzip them. Create the folder if it doesn't exist:
    - **Windows:** press **Win + R**, type `%APPDATA%\.minecraft\mods`, press Enter.
@@ -103,15 +97,15 @@ Needs Java 25 (e.g. [Temurin 25](https://adoptium.net/)). The Gradle wrapper dow
 
 ```bash
 cd mods/shield-highlighter
-./gradlew build -Pmc=26.1     # or 26.2 / 26.3
-# output: build/libs/shield-highlighter-<version>+mc<mc>.jar  → copy to release/
+./gradlew build               # one jar for every 26.x, built against 26.1
+# output: build/libs/shield-highlighter-<version>.jar  → copy to release/
 ```
 
 Automated in-game tests (start a real client and world):
 
 ```bash
-./gradlew runClientGameTest -Pmc=26.1               # needs a display
-xvfb-run -a ./gradlew runClientGameTest -Pmc=26.1   # Linux without a display
+./gradlew runClientGameTest -Pmc=26.4.1               # needs a display
+xvfb-run -a ./gradlew runClientGameTest -Pmc=26.4.1   # Linux without a display
 ```
 
 Only one client can run in a test, so the "opponent" is a player created on the client side, and its shield is disabled by playing the shield's real disable sound at its position. This is the same path a server's sound takes.
@@ -120,4 +114,5 @@ Only one client can run in a test, so the "opponent" is a player created on the 
 
 ## Changelog
 
+- **1.1.0**: One jar for every Minecraft 26.x, including 26.4.
 - **1.0.0**: First release. Green/dark-red outline and shield tint, no through-wall highlighting, exact timer for shields you disable yourself. Builds for 26.1.x, 26.2 and 26.3.

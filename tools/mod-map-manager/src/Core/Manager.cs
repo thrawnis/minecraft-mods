@@ -17,7 +17,7 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
     /// <summary>The file for this Minecraft version, or null when the mod doesn't have one.</summary>
     public static CatalogFile? FileFor(Project p, string game, string? variant = null) => p.Kind switch
     {
-        Kind.Mod => p.Files.FirstOrDefault(f => f.GameVersion is { } g && Ver.SameLine(game, g)) ?? p.Files.FirstOrDefault(f => f.GameVersion is null),
+        Kind.Mod => p.Files.FirstOrDefault(f => f.GameVersion is { } g && Ver.SameLine(game, g)) ?? (p.Covers(game) ? p.Files.FirstOrDefault(f => f.GameVersion is null) : null),
         Kind.ResourcePack => p.Files.FirstOrDefault(f => f.Variant == variant) ?? p.Files[0],
         _ => p.Files[0],
     };
@@ -28,7 +28,7 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
         if (FileFor(p, game, variant) is not { } file) return Status.Unsupported;
         if (mine.Count == 0) return Status.NotInstalled;
         if (p.Kind == Kind.World) return mine.Any(i => i.Version == file.Version) ? Status.UpToDate : Status.UpdateAvailable;
-        var same = mine.Where(i => p.Kind == Kind.Mod ? i.GameVersion is null || i.GameVersion == file.GameVersion : i.Variant == file.Variant).ToList();
+        var same = mine.Where(i => p.Kind == Kind.Mod ? i.GameVersion is null || file.GameVersion is null || i.GameVersion == file.GameVersion : i.Variant == file.Variant).ToList();
         if (same.Count == 0) return Status.OtherVersion;
         return same.Any(i => Ver.Compare(i.Version, file.Version) >= 0) ? Status.UpToDate : Status.UpdateAvailable;
     }
@@ -41,7 +41,11 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
             .Distinct().OrderByDescending(Ver.TryParse).ToList();
     }
 
-    static IEnumerable<string> ModGameVersions(Catalog? c) => c?.Projects.Where(p => p.Kind == Kind.Mod).SelectMany(p => p.Files).Select(f => f.GameVersion).OfType<string>() ?? [];
+    static IEnumerable<string> ModGameVersions(Catalog? c) => c is null ? [] : c.Projects.Where(p => p.Kind == Kind.Mod).SelectMany(p => p.Files.SelectMany(f =>
+        f.GameVersion is { } g ? [g]
+        : p.GameText.Contains(".x") ? c.Games.Where(p.Covers)
+        : c.Games.Take(1))); // no hint at all: the newest is the best guess, and installing checks the file itself
+
 
     /// <summary>Picks the version that suits the mods already there best, so an existing setup isn't called broken.</summary>
     public static string? DefaultGameVersion(GameFolder folder, Catalog? catalog, IEnumerable<InstalledItem> installed)

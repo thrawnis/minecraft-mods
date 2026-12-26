@@ -12,14 +12,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.ChatFormatting;
 
@@ -36,8 +37,9 @@ public class HyperTnt implements ModInitializer {
 	public void onInitialize() {
 		ResourceKey<Block> blockKey = ResourceKey.create(Registries.BLOCK, id("hyper_tnt"));
 		// Only the Detonator sets it off: not flammable, not redstone, and blast-proof like obsidian.
-		HYPER_TNT_BLOCK = Blocks.register(blockKey, Block::new, BlockBehaviour.Properties.of()
-				.mapColor(MapColor.COLOR_PURPLE).strength(2.0F, 1200.0F).sound(SoundType.GRASS));
+		// Copied from hay for its (TNT-like) grass sound: naming the sound directly differs between 26.x versions.
+		HYPER_TNT_BLOCK = Blocks.register(blockKey, Block::new, BlockBehaviour.Properties.ofFullCopy(Blocks.HAY_BLOCK)
+				.instrument(NoteBlockInstrument.HARP).mapColor(MapColor.COLOR_PURPLE).strength(2.0F, 1200.0F));
 		HYPER_TNT_ITEM = Registry.register(BuiltInRegistries.ITEM, id("hyper_tnt"),
 				new BlockItem(HYPER_TNT_BLOCK, new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id("hyper_tnt")))
 						.useBlockDescriptionPrefix()
@@ -60,6 +62,11 @@ public class HyperTnt implements ModInitializer {
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(Strike::tickAll);
+	}
+
+	/** A vanilla sound by name. Two of the fields in SoundEvents changed type in 26.4, so using those would crash there. */
+	static SoundEvent sound(String name) {
+		return SoundEvent.createVariableRangeEvent(Identifier.withDefaultNamespace(name));
 	}
 
 	public static Identifier id(String path) {

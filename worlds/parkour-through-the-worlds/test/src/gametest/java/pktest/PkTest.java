@@ -18,7 +18,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.entity.Marker;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,7 +39,7 @@ public class PkTest implements FabricClientGameTest {
 		}
 		TestWorldSave save;
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			save = sp.getWorldSave();
 		}
 		JsonObject path;
@@ -52,7 +52,7 @@ public class PkTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 		try (TestSingleplayerContext sp = save.open()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			TestServerContext server = sp.getServer();
 			server.runCommand("gamerule fall_damage false");
 			server.runCommand("difficulty peaceful");
@@ -62,9 +62,9 @@ public class PkTest implements FabricClientGameTest {
 			server.runCommand("execute as @p at @p run function ptw:build");
 			context.waitFor(mc -> mc.player.getY() > 150, 6000);
 			context.waitTicks(40);
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			BlockPos origin = server.computeOnServer(s -> {
-				Marker m = (Marker) s.overworld().getEntities(EntityType.MARKER, e -> e.entityTags().contains("ptw_origin")).get(0);
+				Marker m = (Marker) s.overworld().getEntities(EntityTypeTest.forClass(Marker.class), e -> e.entityTags().contains("ptw_origin")).get(0);
 				return m.blockPosition();
 			});
 			System.out.println("[pktest] origin " + origin);
@@ -116,7 +116,7 @@ public class PkTest implements FabricClientGameTest {
 							origin.getY() + v.get(1).getAsInt(), origin.getZ() + v.get(2).getAsInt(), v.get(3).getAsDouble(), v.get(4).getAsDouble()));
 					server.runCommand("gamemode spectator @p");
 					context.waitTicks(80);
-					sp.getClientLevel().waitForChunksRender();
+					waitForChunks(sp);
 					String name = "view-" + n + "-" + v.get(5).getAsString().toLowerCase().replace(' ', '-');
 					System.out.println("[pktest] screenshot " + context.takeScreenshot(name));
 				}
@@ -240,7 +240,7 @@ public class PkTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			boolean back = server.computeOnServer(s -> {
 				var p = s.getPlayerList().getPlayers().get(0);
-				return s.overworld().getEntities(EntityType.MARKER, m -> m.entityTags().contains("ptw_cp") && m.position().distanceTo(p.position()) < 1.0).size() == 1;
+				return s.overworld().getEntities(EntityTypeTest.forClass(Marker.class), m -> m.entityTags().contains("ptw_cp") && m.position().distanceTo(p.position()) < 1.0).size() == 1;
 			});
 			check(back, "falling sends you back to your checkpoint (" + cpBefore + ")");
 
@@ -264,7 +264,7 @@ public class PkTest implements FabricClientGameTest {
 	static void makeWorld(ClientGameTestContext context) {
 		TestWorldSave save;
 		try (TestSingleplayerContext sp = context.worldBuilder().adjustSettings(s -> s.setName("Parkour Through the Worlds")).create()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			save = sp.getWorldSave();
 		}
 		try {
@@ -275,7 +275,7 @@ public class PkTest implements FabricClientGameTest {
 			throw new RuntimeException(e);
 		}
 		try (TestSingleplayerContext sp = save.open()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			TestServerContext server = sp.getServer();
 			for (String c : new String[] {"gamerule fall_damage false", "gamerule keep_inventory true", "gamerule spawn_mobs false",
 					"gamerule spawn_monsters false", "gamerule spawn_phantoms false", "gamerule spawn_patrols false",
@@ -287,7 +287,7 @@ public class PkTest implements FabricClientGameTest {
 			context.waitFor(mc -> mc.player.getY() > 150, 6000);
 			context.waitTicks(60);
 			server.runCommand("execute as @p at @p run setworldspawn ~ ~ ~ -90");
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			context.takeScreenshot("world-spawn");
 			System.out.println("[pktest] world built at " + context.computeOnClient(mc -> mc.player.blockPosition()));
 		}
@@ -330,8 +330,9 @@ public class PkTest implements FabricClientGameTest {
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
+		answerQuestions();
 		try (TestSingleplayerContext sp = save.open()) {
-			sp.getClientLevel().waitForChunksRender();
+			waitForChunks(sp);
 			context.waitTicks(40);
 			TestServerContext server = sp.getServer();
 			check(context.computeOnClient(mc -> mc.player.getY() > 199), "you start up at the course (y=" + context.computeOnClient(mc -> mc.player.getY()) + ")");
@@ -535,5 +536,53 @@ public class PkTest implements FabricClientGameTest {
 	static void check(boolean ok, String what) {
 		if (!ok) throw new AssertionError("FAILED: " + what);
 		System.out.println("[pktest] PASS: " + what);
+	}
+
+	/** The Fabric API call for this was renamed in 26.2. */
+	static void waitForChunks(TestSingleplayerContext sp) {
+		try {
+			Object view;
+			try {
+				view = TestSingleplayerContext.class.getMethod("getClientLevel").invoke(sp);
+			} catch (NoSuchMethodException e) {
+				view = TestSingleplayerContext.class.getMethod("getConnection").invoke(sp);
+			}
+			for (var m : view.getClass().getMethods()) {
+				if (m.getName().equals("waitForChunksRender") && m.getParameterCount() == 0) {
+					m.setAccessible(true);
+					m.invoke(view);
+					return;
+				}
+			}
+			throw new AssertionError("no waitForChunksRender in " + view.getClass());
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	/** Opening a world from an older version asks something first: print it and press the first button, like a player. */
+	static void answerQuestions() {
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			if (mc.level != null || mc.getWindow() == null) return;
+			for (Object holder : new Object[] {mc, mc.gui}) {
+				for (var f : holder.getClass().getDeclaredFields()) {
+					if (f.getType() != net.minecraft.client.gui.screens.Screen.class || !f.getName().equals("screen")) continue;
+					try {
+						f.setAccessible(true);
+						if (!(f.get(holder) instanceof net.minecraft.client.gui.screens.ConfirmScreen screen)) continue;
+						System.out.println("[question] " + screen.getNarrationMessage().getString());
+						for (var c : screen.children()) {
+							if (c instanceof net.minecraft.client.gui.components.Button b) {
+								System.out.println("[question] pressing: " + b.getMessage().getString());
+								b.onPress(null);
+								return;
+							}
+						}
+					} catch (ReflectiveOperationException e) {
+						throw new RuntimeException(e);
+					}
+				}
+			}
+		});
 	}
 }

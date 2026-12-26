@@ -69,6 +69,26 @@ public class ManagerTests
     }
 
     [Fact]
+    public async Task One_file_for_any_26x_works_on_every_version()
+    {
+        using var pc = new Pc();
+        var old = pc.Mod(); await pc.Install(old, Pc.Cat(old), "26.1");
+        var any = pc.Mod("1.1.0") with { GameText = "Any 26.x", Files = [pc.Publish("forever-flying-1.1.0.jar", Pc.ModJar("foreverflying", "1.1.0", ">=26.1 <27-", "fabric-api", loader: ">=0.19.5"), "1.1.0")] };
+        var cat = Pc.Cat(any) with { Games = ["26.4.1", "26.3", "26.1", "1.21.11"] };
+        Assert.Equal(["26.4.1", "26.3", "26.1"], Manager.GameVersions(pc.Game, cat));
+        Assert.Equal("26.1", Manager.DefaultGameVersion(pc.Game, cat, pc.Scan(cat))); // what's already set up
+        Assert.Equal(Status.UpdateAvailable, Manager.StatusOf(any, pc.Scan(cat), "26.1"));
+        Assert.Equal(Status.UpdateAvailable, Manager.StatusOf(any, pc.Scan(cat), "26.3"));
+        Assert.Equal(Status.Unsupported, Manager.StatusOf(any, [], "1.21.11"));
+        await pc.Install(any, cat, "26.3");
+        Assert.Equal(["fabric-api-0.170.0+26.3.jar", "forever-flying-1.1.0.jar"], Files(pc.Game.Mods));
+        Assert.Equal(Status.UpToDate, Manager.StatusOf(any, pc.Scan(cat), "26.3"));
+        Assert.Empty(ProblemChecker.Check(pc.Manager, pc.Game, pc.Scan(cat), "26.3", cat));
+        using var fresh = new Pc();
+        Assert.Equal("26.4.1", Manager.DefaultGameVersion(fresh.Game, cat, []));
+    }
+
+    [Fact]
     public async Task A_mod_that_was_turned_off_stays_off_when_updated()
     {
         using var pc = new Pc();

@@ -1,6 +1,7 @@
 package mods.durabilityviewer;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.AttackIndicatorStatus;
@@ -24,12 +25,24 @@ public class DurabilityViewer implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR, Identifier.fromNamespaceAndPath(MOD_ID, "worn_armor"),
-				DurabilityViewer::wornArmor);
+				new WornArmor());
+	}
+
+	/** The game stopped passing the time between frames in 26.4, so this answers to both forms of the call. */
+	static final class WornArmor implements HudElement {
+		@Override
+		public void extractRenderState(GuiGraphicsExtractor g, DeltaTracker delta) { // up to 26.3
+			wornArmor(g);
+		}
+
+		public void extractRenderState(GuiGraphicsExtractor g) { // 26.4 and newer
+			wornArmor(g);
+		}
 	}
 
 	/** The worn armour (anything in an armour slot that wears out, including an elytra) in a row to the right of the
 	 *  hotbar, each with its durability percentage. */
-	static void wornArmor(GuiGraphicsExtractor g, DeltaTracker delta) {
+	static void wornArmor(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
 		armorShown = 0;
 		armorFrames++;

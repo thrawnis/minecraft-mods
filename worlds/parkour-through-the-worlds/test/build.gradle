@@ -3,11 +3,13 @@
 //   ./gradlew runClientGameTest -Plab                 bot tries every jump type (run `python3 ../src/generate.py --lab` first)
 //   ./gradlew runClientGameTest -Pmakeworld=../release/parkour-through-the-worlds-world-2.0.0.zip
 //   ./gradlew runClientGameTest -Pverifyworld=../release/parkour-through-the-worlds-world-2.0.0.zip
+// Add -Pmc=26.4.1 (or another 26.x) to play it on that Minecraft version.
 // Run `python3 ../src/generate.py` first. Needs a display (on Linux without one: xvfb-run -a ./gradlew ...).
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
-def targets = ['26.1': '0.145.1+26.1', '26.2': '0.161.0+26.2', '26.3': '0.162.0+26.3']
+def targets = ['26.1': '0.145.1+26.1', '26.1.1': '0.145.4+26.1.1', '26.1.2': '0.155.5+26.1.2',
+	'26.2': '0.161.2+26.2', '26.3': '0.170.0+26.3', '26.4': '0.169.4+26.4', '26.4.1': '0.170.1+26.4.1']
 def mc = project.property('mc')
 dependencies {
 	minecraft "com.mojang:minecraft:${mc}"

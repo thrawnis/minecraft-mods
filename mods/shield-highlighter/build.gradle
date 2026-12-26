@@ -2,30 +2,37 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-// Minecraft version -> [Fabric API version, fabric.mod.json "minecraft" range, versioned/ folder]
-def targets = [
-	'26.1': ['0.145.1+26.1', '>=26.1 <26.2', 'mc26.1'],
-	'26.2': ['0.161.0+26.2', '>=26.2 <26.3', 'mc26.2+'],
-	'26.3': ['0.162.0+26.3', '>=26.3 <26.4', 'mc26.2+'],
+// One jar for every Minecraft 26.x. It's built against the oldest one (26.1); -Pmc=26.4.1 etc. doesn't build
+// anything new, it runs the in-game tests on that version with the finished jar from release/.
+def fabricApis = [
+	'26.1': '0.145.1+26.1', '26.1.1': '0.145.4+26.1.1', '26.1.2': '0.155.5+26.1.2',
+	'26.2': '0.161.2+26.2', '26.3': '0.170.0+26.3', '26.4': '0.169.4+26.4', '26.4.1': '0.170.1+26.4.1',
 ]
-def mc = project.property('mc')
-def target = targets[mc]
-if (target == null) {
-	throw new GradleException("Unknown Minecraft version '${mc}'. Known: ${targets.keySet()}")
+def oldest = '26.1'
+def mc = project.findProperty('mc') ?: oldest
+if (!fabricApis[mc]) {
+	throw new GradleException("Unknown Minecraft version '${mc}'. Known: ${fabricApis.keySet()}")
 }
+def testJar = mc == oldest ? null : file("release/shield-highlighter-${project.mod_version}.jar")
 
-version = "${project.mod_version}+mc${mc}"
+version = project.mod_version
 group = project.maven_group
 base.archivesName = 'shield-highlighter'
 
+if (testJar) {
+	[sourceSets.main].each { it.java.srcDirs = []; it.resources.srcDirs = [] }
+	tasks.named('jar') { enabled = false }
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${mc}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${target[0]}"
+	implementation "net.fabricmc:fabric-loader:${testJar ? project.test_loader_version : project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${fabricApis[mc]}"
+	if (testJar) implementation files(testJar)
 }
 
 processResources {
-	def props = [version: project.mod_version, minecraft: target[1], loader: project.loader_version]
+	def props = [version: project.mod_version, loader: project.loader_version]
 	inputs.properties props
 
 	filesMatching("fabric.mod.json") {
@@ -54,4 +61,4 @@ fabricApi {
 }
 
 // Game test entry point differs between Minecraft versions
-sourceSets.gametest.java.srcDir("versioned/${target[2]}/gametest/java")
+sourceSets.gametest.java.srcDir("versioned/${mc.startsWith('26.1') ? 'mc26.1' : 'mc26.2+'}/gametest/java")

@@ -1,9 +1,11 @@
 {
 	"required": true,
 	"package": "mods.foreverflying.client.mixin",
+	"plugin": "mods.foreverflying.client.MixinChooser",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"CameraMixin",
+		"LevelRendererMixin",
 		"MouseHandlerMixin"
 	],
 	"injectors": {

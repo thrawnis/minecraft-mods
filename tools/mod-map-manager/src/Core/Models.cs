@@ -14,12 +14,24 @@ public sealed record Project(string Id, string Repo, Kind Kind, string Name, str
     /// <summary>Git hashes of datapacks shipped with this world, by version: tells an installed world's version.</summary>
     public IReadOnlyDictionary<string, string> DatapackShas { get; init; } = new Dictionary<string, string>();
     public string Version => Files[0].Version;
+
+    /// <summary>For a file that isn't made for one Minecraft version: does the project's text ("Any 26.x") include this one?</summary>
+    public bool Covers(string game)
+    {
+        var lines = System.Text.RegularExpressions.Regex.Matches(GameText, @"\b([\d.]+)\.x\b").Select(m => m.Groups[1].Value).ToList();
+        return lines.Count == 0 || lines.Any(l => Ver.SameLine(game, l));
+    }
+
     public IReadOnlyList<string> Variants => Files.Select(f => f.Variant).OfType<string>().Distinct().ToList();
 }
 
 public sealed record AppRelease(string Version, string Url, long Size, string? Sha256);
 
-public sealed record Catalog(IReadOnlyList<Project> Projects, AppRelease? App, DateTimeOffset FetchedAt, string? Warning = null);
+public sealed record Catalog(IReadOnlyList<Project> Projects, AppRelease? App, DateTimeOffset FetchedAt, string? Warning = null)
+{
+    /// <summary>Every Minecraft release Fabric supports, newest first: mods with one file for "any 26.x" don't list them.</summary>
+    public IReadOnlyList<string> Games { get; init; } = [];
+}
 
 public enum LauncherKind { Official, CurseForge, Modrinth, Prism, Custom }
 

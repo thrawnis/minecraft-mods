@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.0.0 |
+| **App version** | 1.0.1 |
 
 ## Dependencies
 
@@ -22,7 +22,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.0.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.0.1.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. Type your GitHub username and press **Start**. No password is needed; only public projects are read.
@@ -67,7 +67,7 @@ At the top right, choose which Minecraft to manage and which **Version** you pla
 
 ### How the app finds projects
 
-It reads your public repositories (not forks) and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`.
+It reads your public repositories (not forks) and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`. A mod with one file for several versions leaves `+mc…` out and says so in the table's Minecraft column, for example "Any 26.x".
 
 ## Building from source
 
@@ -86,4 +86,5 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.0.1** — Understands mods that have one file for every Minecraft 26.x.
 - **1.0.0** — Initial release.

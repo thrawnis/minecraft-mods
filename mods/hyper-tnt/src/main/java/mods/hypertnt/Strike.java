@@ -129,7 +129,7 @@ public final class Strike {
 			droppedTotal++;
 		}
 		if (layer == 0 && k % 4 == 0) {
-			level.playSound(null, centre, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 6F, 0.6F);
+			level.playSound(null, centre, HyperTnt.sound("entity.generic.explode"), SoundSource.BLOCKS, 6F, 0.6F);
 		}
 	}
 

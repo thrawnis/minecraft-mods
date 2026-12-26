@@ -70,7 +70,7 @@ public class DetonatorItem extends Item {
 		Player player = context.getPlayer();
 		player.sendOverlayMessage(Component.literal((linked[0] ? "Linked" : "Unlinked") + " Hyper TNT: " + count[0] + " charge"
 				+ (count[0] == 1 ? "" : "s") + " linked").withStyle(linked[0] ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
-		level.playSound(null, pos, SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 1F, linked[0] ? 2F : 1F);
+		level.playSound(null, pos, HyperTnt.sound("block.note_block.pling"), SoundSource.PLAYERS, 1F, linked[0] ? 2F : 1F);
 		return InteractionResult.SUCCESS;
 	}
 

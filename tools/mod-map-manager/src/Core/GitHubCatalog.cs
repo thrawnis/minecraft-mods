@@ -75,13 +75,24 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
             if (projects.Count == 0) throw new UserError("GitHub is limiting requests from your internet connection." + when);
             warning = "GitHub is limiting requests, so some projects may be missing." + when;
         }
-        var catalog = new Catalog(projects.OrderBy(p => p.Kind).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), app, DateTimeOffset.Now, warning);
+        var catalog = new Catalog(projects.OrderBy(p => p.Kind).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList(), app, DateTimeOffset.Now, warning) { Games = await GamesAsync(ct) ?? old?.Catalog?.Games ?? [] };
         if (warning is null)
         {
             cache.Catalog = catalog;
             Json.Save(cacheFile, cache);
         }
         return catalog;
+    }
+
+    /// <summary>Null when Fabric's server can't be reached: that shouldn't stop anyone from seeing their projects.</summary>
+    async Task<List<string>?> GamesAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var doc = await GetJson("https://meta.fabricmc.net/v2/versions/game", ct);
+            return doc?.RootElement.EnumerateArray().Where(g => g.GetProperty("stable").GetBoolean()).Select(g => Str(g, "version")!).ToList();
+        }
+        catch (Exception e) when (e is UserError or RateLimited or HttpRequestException or JsonException) { return null; }
     }
 
     async Task<List<TreeFile>> ReadTree(string repo, CancellationToken ct)
