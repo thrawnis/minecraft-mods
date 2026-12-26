@@ -1,0 +1,17 @@
+// Used by test-minecraft-versions.yml on build machines that Maven Central refuses (429 Too Many Requests):
+// downloads from Google's copy of Maven Central instead.
+def useMirror = { repositories ->
+	repositories.configureEach {
+		if (it instanceof MavenArtifactRepository && it.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+			it.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+		}
+	}
+}
+beforeSettings { settings ->
+	useMirror(settings.pluginManagement.repositories)
+	useMirror(settings.dependencyResolutionManagement.repositories)
+}
+beforeProject { project ->
+	useMirror(project.buildscript.repositories)
+	useMirror(project.repositories)
+}

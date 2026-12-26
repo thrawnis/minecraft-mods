@@ -74,8 +74,13 @@ jobs:
 
       - name: Download Minecraft and compile
         run: |
-          # Maven Central sometimes refuses busy build machines for a moment
-          for i in 1 2 3 4 5 6 7; do ./gradlew compileGametestJava -Pmc=${{ matrix.mc }} --console=plain && exit 0; sleep $((i * 30 + RANDOM % 30)); done; exit 1
+          # Maven Central refuses some build machines for a long time: those use a mirror from the second try on.
+          for i in 1 2 3 4 5; do
+            ./gradlew compileGametestJava -Pmc=${{ matrix.mc }} --console=plain && exit 0
+            mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/.github/maven-mirror.init.gradle" ~/.gradle/init.d/
+            sleep $((i * 15))
+          done
+          exit 1
 
       - name: Play it
         run: xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew runClientGameTest -Pmc=${{ matrix.mc }} --console=plain 2>&1 | tee test.log | grep -vE "ALSA|authlib|^\s+at "; exit ${PIPESTATUS[0]}
