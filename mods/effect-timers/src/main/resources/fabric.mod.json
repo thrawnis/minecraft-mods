@@ -1,0 +1,17 @@
+{
+	"schemaVersion": 1,
+	"id": "effecttimers",
+	"version": "${version}",
+	"name": "Effect Timers",
+	"description": "Shows your potion effects on the left side of the screen with the time left on each one.",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["mods.effecttimers.EffectTimers"]
+	},
+	"depends": {
+		"fabricloader": ">=${loader}",
+		"minecraft": ">=26.1 <27-",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

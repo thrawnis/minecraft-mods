@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "effecttimers-test",
+	"version": "1.0.0",
+	"name": "Effect Timers tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["mods.effecttimers.test.EffectTimersClientGameTest"]
+	}
+}
