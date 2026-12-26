@@ -20,12 +20,16 @@ function Find($type, $name, $seconds = 60) {
         $proc.Refresh()
         if ($proc.HasExited) { throw "The app stopped by itself (exit code $($proc.ExitCode))." }
         if ($proc.MainWindowHandle -ne 0) {
-            $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-            foreach ($e in $window.FindAll("Descendants", $c)) { if ((-not $name -or $e.Current.Name -like $name) -and -not $e.Current.IsOffscreen) { return $e } }
+            # Windows returns an error when the window is redrawn during the search: look again until the time is up.
+            try {
+                $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+                foreach ($e in $window.FindAll("Descendants", $c)) { if ((-not $name -or $e.Current.Name -like $name) -and -not $e.Current.IsOffscreen) { return $e } }
+            }
+            catch { $last = $_.Exception.Message; Write-Host "Looking again for '$name': $last" }
         }
         Start-Sleep -Milliseconds 250
     }
-    Shot "failed"; throw "Not found on screen: $name"
+    Shot "failed"; throw "Not found on screen: $name $last"
 }
 function Click($name) { (Find ([System.Windows.Automation.ControlType]::Button) $name).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 
