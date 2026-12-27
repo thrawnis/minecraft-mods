@@ -42,6 +42,10 @@ public class UiTests
         public IEnumerable<string> Texts() => w.GetVisualDescendants().OfType<TextBlock>().Where(Shown).Select(t => t.Text ?? "");
         public bool Sees(string text) => Texts().Any(t => t.Contains(text));
 
+        /// <summary>The buttons on one card.</summary>
+        public IEnumerable<string> Buttons(string card) => w.GetVisualDescendants().OfType<Border>().First(b => Shown(b) && b.Classes.Contains("card") && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == card))
+            .GetVisualDescendants().OfType<Button>().Where(Shown).Select(b => b.Content as string ?? "");
+
         public Button Button(string text, string? near = null)
         {
             var all = w.GetVisualDescendants().OfType<Button>().Where(b => Shown(b) && b.Content as string == text).ToList();
@@ -174,7 +178,8 @@ public class UiTests
         Assert.Equal("fabric-api-0.170.0+26.3.jar forever-flying-1.0.0+mc26.3.jar", Mods(pc));
         await d.Click("Install", "Low Fire");
         await d.Click("Install", "Maze");
-        Assert.False(d.Button("Installed", "Maze").IsEffectivelyEnabled);
+        Assert.True(d.Button("Remove", "Maze").IsEffectivelyEnabled);
+        Assert.Equal(["Install a fresh copy"], d.Buttons("Maze").Where(b => b.StartsWith("Install")));
         await d.Click("How to use it", "Maze");
         Assert.Contains(opened, o => o.StartsWith("https://github.com/someone/minecraft-stuff/tree/HEAD/worlds/maze"));
 
@@ -199,7 +204,7 @@ public class UiTests
         Assert.Contains("forever-flying-1.1.0+mc26.3.jar", Mods(pc));
         await d.Click(d.Window.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.IsEffectivelyVisible && t.DataContext is ItemVm { Name: "Forever Flying" }));
         Assert.Contains("forever-flying-1.1.0+mc26.3.jar.disabled", Mods(pc));
-        await d.Click("Back up", "Maze Tower");
+        await d.Click("Back up", "Maze");
 
         await d.Click("Backups");
         var copy = d.Vm.BackupList.First();
@@ -237,10 +242,12 @@ public class UiTests
         Assert.Equal("26.1", d.Vm.Game); // fits what's there
         d.Vm.Game = "26.3";
         await d.Idle();
-        await d.Click(d.Vm.PcTab);
+        Assert.Contains("(2 problems)", d.Vm.HomeTab);
         Assert.True(d.Sees("doesn't work with Minecraft 26.3"));
         await d.Click("Fix all");
         Assert.Equal("fabric-api-0.170.0+26.3.jar forever-flying-1.0.0+mc26.3.jar", Mods(pc));
+        Assert.Equal("Mods & maps", d.Vm.HomeTab);
+        await d.Click("On this PC");
         Assert.True(d.Sees("No problems found."));
         d.Window.Close();
     });
@@ -322,7 +329,7 @@ public class UiTests
         // A slow world first, then more clicks while it's downloading.
         d.Press("Install", "Maze");
         await d.Until(() => d.Sees("Working…"));
-        d.Vm.PackCards.Single().Variant = d.Vm.PackCards.Single().Variants[1];
+        d.Vm.Cards.Single(c => c.IsPack).Variant = d.Vm.Cards.Single(c => c.IsPack).Variants[1];
         d.Press("Install", "Low Fire");
         d.Press("Install", "Forever Flying");
         Assert.Equal(["Installing Low Fire", "Installing Forever Flying"], d.Vm.Waiting.Select(j => j.Text));
@@ -360,14 +367,14 @@ public class UiTests
         Assert.Contains("forever-flying-1.1.0+mc26.3.jar", Mods(pc));
 
         // On this PC: a switch shows its new position while it waits, also when an earlier job replaces the file.
-        d.Vm.Page = ModMapManager.App.Page.Pc;
+        d.Vm.OnlyHere = true;
         await d.Idle();
         ToggleSwitch Switch(string name) => d.Window.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.IsEffectivelyVisible && t.DataContext is ItemVm i && i.Name == name);
-        d.Vm.Page = ModMapManager.App.Page.Get;
+        d.Vm.OnlyHere = false;
         d.Window.UpdateLayout();
         web.Go = new();
         d.Press("Get new version", "Maze");
-        d.Vm.Page = ModMapManager.App.Page.Pc;
+        d.Vm.OnlyHere = true;
         d.Window.UpdateLayout();
         d.Press(Switch("Forever Flying"));
         d.Press("Remove", "Low Fire");
@@ -380,12 +387,12 @@ public class UiTests
         Assert.Equal(2, Directory.GetDirectories(pc.Game.Saves).Length);
 
         // Taking a switch out of the queue puts it back; "Cancel all" empties the queue.
-        d.Vm.Page = ModMapManager.App.Page.Get;
+        d.Vm.OnlyHere = false;
         Publish(pc, "1.2.0");
         await d.Click("Check again");
         web.Go = new();
         d.Press("Get new version", "Maze");
-        d.Vm.Page = ModMapManager.App.Page.Pc;
+        d.Vm.OnlyHere = true;
         d.Window.UpdateLayout();
         d.Press(Switch("Forever Flying"));
         Assert.True(Switch("Forever Flying").IsChecked);
@@ -409,9 +416,7 @@ public class UiTests
         {
             pc.Put("logs/latest.log", System.Text.Encoding.UTF8.GetBytes(log));
             File.SetLastWriteTimeUtc(Path.Combine(pc.Game.Path, "logs", "latest.log"), DateTime.UtcNow.AddMinutes(1));
-            await d.Click("Get");
             await d.Click("Check again");
-            await d.Click("On this PC");
         }
         await Played("Setting user: A\n");
         Assert.True(d.Sees("Minecraft was started without Fabric"));
@@ -506,7 +511,18 @@ public class UiTests
         await d.Click("Install", "Forever Flying");
         await d.Click("Install", "Maze");
         await d.Click("On this PC");
-        Assert.True(Left("Forever Flying") < middle && Left("Maze Tower") > middle);
+        Assert.True(Left("Forever Flying") < middle && Left("Maze") > middle);
+
+        // The filter leaves out what isn't installed; things from elsewhere are listed with and without it.
+        Assert.False(d.Sees("Low Fire"));
+        Assert.True(d.Sees("No resource packs here."));
+        Assert.True(d.Sees("Needed by mods"));
+        await d.Click("Everything");
+        Assert.True(d.Sees("Low Fire") && d.Sees("Needed by mods"));
+        d.Vm.Search = "fabric-api";
+        await d.Idle();
+        Assert.True(d.Sees("Needed by mods"));
+        Assert.Empty(d.Vm.Cards); // the text about what was just installed may still be there
         d.Window.Close();
     });
 
@@ -536,13 +552,13 @@ public class UiTests
         foreach (var p in d.Vm.Catalog.Projects.Where(p => p.Files[0].Size < 12 << 20).ToList())
         {
             if (Manager.StatusOf(p, d.Vm.Installed, d.Vm.Game!, null) == Status.UpToDate) continue; // from the queue
-            await d.Vm.InstallAsync(d.Vm.ModCards.Concat(d.Vm.PackCards).Concat(d.Vm.WorldCards).Single(c => c.Project.Id == p.Id));
+            await d.Vm.InstallAsync(d.Vm.Cards.Single(c => c.Project.Id == p.Id));
             Assert.False(d.Vm.MessageIsError, $"{p.Name}: {d.Vm.Message}");
-            Assert.Equal(Status.UpToDate, d.Vm.ModCards.Concat(d.Vm.PackCards).Concat(d.Vm.WorldCards).Single(c => c.Project.Id == p.Id).Status);
+            Assert.Equal(Status.UpToDate, d.Vm.Cards.Single(c => c.Project.Id == p.Id).Status);
         }
         d.Shot("get-installed");
         Assert.True(Fabric.IsReady(pc.Game.Path, d.Vm.Game!, [[">=0.19.5"]]));
-        await d.Click(d.Vm.PcTab);
+        await d.Click("On this PC");
         Assert.Contains("old-mod", Assert.Single(d.Vm.Problems).Title);
         d.Shot("pc-problems");
         await d.Click("Turn off");
@@ -552,7 +568,8 @@ public class UiTests
         d.Shot("pc-dark");
         await d.Click("Backups");
         d.Shot("backups-dark");
-        await d.Click("Get");
+        await d.Click(d.Vm.HomeTab);
+        await d.Click("Everything");
         d.Window.Width = 920;
         d.Shot("get-narrow-dark");
         // The Windows check of the finished .exe starts from this list, because GitHub limits anonymous visits from shared machines.

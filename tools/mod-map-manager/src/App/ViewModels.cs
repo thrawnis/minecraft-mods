@@ -7,7 +7,7 @@ namespace ModMapManager.App;
 
 public sealed record Choice(string Value, string Label) { public override string ToString() => Label; }
 
-/// <summary>One of your GitHub projects on the Get page.</summary>
+/// <summary>One of your GitHub projects, together with what's installed of it.</summary>
 public sealed partial class CardVm : ObservableObject
 {
     readonly MainVm _main;
@@ -27,7 +27,14 @@ public sealed partial class CardVm : ObservableObject
     [ObservableProperty] string _button = "";
     [ObservableProperty] string _meta = "";
     [ObservableProperty] bool _canInstall;
-    [ObservableProperty] bool _isInstalled;
+    /// <summary>Hidden when the newest version is installed: there's nothing to do then.</summary>
+    [ObservableProperty] bool _showButton;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Here), nameof(Only), nameof(HasOnly), nameof(Copies))] IReadOnlyList<ItemVm> _items = [];
+    public bool Here => Items.Count > 0;
+    /// <summary>A mod or pack is normally installed once, so its buttons go straight on the card. Copies of a world each get a line.</summary>
+    public ItemVm? Only => Items.Count == 1 && Kind != Kind.World ? Items[0] : null;
+    public bool HasOnly => Only is not null;
+    public IReadOnlyList<ItemVm> Copies => HasOnly ? [] : Items;
     [ObservableProperty] bool _canAddCopy;
     [ObservableProperty] bool _canPickVariant;
 
@@ -53,29 +60,32 @@ public sealed partial class CardVm : ObservableObject
         var game = _main.Game ?? "";
         Status = Manager.StatusOf(Project, _main.Installed, game, Variant?.Value);
         var file = File ?? Project.Files[0];
-        Meta = $"Version {file.Version}  ·  {Text.Size(file.Size)}" + (Project.GameText is "" ? "" : "  ·  " + (Project.GameText.StartsWith("Any ") ? "Any Minecraft " + Project.GameText[4..] : "Minecraft " + Project.GameText));
+        var have = Items.Select(i => i.Item.Version).Distinct().ToList();
+        var older = Kind != Kind.World && have.Count == 1 && have[0] != file.Version && have[0] is not "" ? $" (you have {have[0]})" : "";
+        Meta = $"Version {file.Version}{older}  ·  {Text.Size(file.Size)}" + (Project.GameText is "" ? "" : "  ·  " + (Project.GameText.StartsWith("Any ") ? "Any Minecraft " + Project.GameText[4..] : "Minecraft " + Project.GameText));
         Button = Status switch
         {
             Status.NotInstalled => "Install",
             Status.UpdateAvailable => Kind == Kind.World ? "Get new version" : "Update",
             Status.OtherVersion => Kind == Kind.Mod ? $"Switch to {game}" : "Switch to this",
-            Status.UpToDate => "Installed",
+            Status.UpToDate => "",
             _ => $"Not for {game}",
         };
-        IsInstalled = Status == Status.UpToDate;
+        ShowButton = Status != Status.UpToDate;
         CanInstall = _main.Folder is not null && Status is Status.NotInstalled or Status.UpdateAvailable or Status.OtherVersion;
-        CanAddCopy = IsInstalled && Kind == Kind.World;
+        CanAddCopy = Status == Status.UpToDate && Kind == Kind.World;
         CanPickVariant = !_main.IsPending(Key);
         if (CanPickVariant) return;
         Button = _main.IsWorking(Key) ? "Working…" : "Waiting…";
-        IsInstalled = CanInstall = CanAddCopy = false;
+        ShowButton = true;
+        CanInstall = CanAddCopy = false;
     }
 
     [RelayCommand] Task Install() => _main.InstallAsync(this);
     [RelayCommand] void ReadMore() => _main.Open(Project.PageUrl);
 }
 
-/// <summary>Something installed, on the "On this PC" page.</summary>
+/// <summary>Something installed: part of its project's card, or a card of its own when it isn't from your GitHub.</summary>
 public sealed partial class ItemVm(MainVm main, InstalledItem item) : ObservableObject
 {
     public InstalledItem Item => item;
@@ -86,7 +96,7 @@ public sealed partial class ItemVm(MainVm main, InstalledItem item) : Observable
     public bool IsPack => item.Kind == Kind.ResourcePack;
     public bool IsMap => IsWorld;
     public bool HasSwitch => item.Kind != Kind.World && item.Error is null;
-    public bool IsMine => item.ProjectId is not null;
+    public string Origin => item.ModId == Manager.FabricApiId ? "Needed by mods" : "Not from your GitHub";
     public string Key => MainVm.KeyOf(item);
     public bool Free => !main.IsPending(Key);
     public bool Enabled { get => main.SwitchedTo(Key) ?? item.Enabled; set { if (value != Enabled) _ = main.SetEnabledAsync(item, value); } }
@@ -100,6 +110,14 @@ public sealed partial class ItemVm(MainVm main, InstalledItem item) : Observable
         item.LastPlayed is { } t ? "Last played " + t.LocalDateTime.ToString("d") : null,
         Text.Size(item.Size),
         IsWorld ? "Folder: " + item.FileName : item.FileName,
+    }.OfType<string>());
+
+    /// <summary>For a copy of a world on its project's card.</summary>
+    public string Short => string.Join("  ·  ", new[]
+    {
+        item.FileName,
+        item.Version is "" ? null : "Version " + item.Version,
+        item.LastPlayed is { } t ? "Last played " + t.LocalDateTime.ToString("d") : null,
     }.OfType<string>());
 
     [RelayCommand] Task Remove() => main.RemoveAsync(item);
@@ -134,7 +152,7 @@ public sealed partial class BackupVm(MainVm main, BackupEntry entry, long size) 
     [RelayCommand] Task Delete() => main.DeleteBackupAsync(entry);
 }
 
-public enum Page { Get, Pc, Backups, Settings }
+public enum Page { Home, Backups, Settings }
 
 public sealed partial class MainVm : ObservableObject
 {
@@ -151,13 +169,13 @@ public sealed partial class MainVm : ObservableObject
 
     public ObservableCollection<GameFolder> Folders { get; } = [];
     public ObservableCollection<string> Games { get; } = [];
-    public ObservableCollection<CardVm> ModCards { get; } = [];
-    public ObservableCollection<CardVm> PackCards { get; } = [];
-    public ObservableCollection<CardVm> WorldCards { get; } = [];
+    /// <summary>What the columns show: a <see cref="CardVm"/> for each GitHub project, then an <see cref="ItemVm"/> for anything else installed.</summary>
+    public ObservableCollection<object> ModRows { get; } = [];
+    public ObservableCollection<object> PackRows { get; } = [];
+    public ObservableCollection<object> WorldRows { get; } = [];
+    public IEnumerable<CardVm> Cards => ModRows.Concat(PackRows).Concat(WorldRows).OfType<CardVm>();
+    List<ItemVm> _items = [];
     readonly Dictionary<string, CardVm> _cards = [];
-    public ObservableCollection<ItemVm> Mods { get; } = [];
-    public ObservableCollection<ItemVm> Packs { get; } = [];
-    public ObservableCollection<ItemVm> Worlds { get; } = [];
     public ObservableCollection<ProblemVm> Problems { get; } = [];
     public ObservableCollection<BackupVm> BackupList { get; } = [];
 
@@ -165,6 +183,8 @@ public sealed partial class MainVm : ObservableObject
     [ObservableProperty] GameFolder? _folder;
     [ObservableProperty] string? _game;
     [ObservableProperty] string _search = "";
+    /// <summary>The "On this PC" filter.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowModsHelp), nameof(NoProblems))] bool _onlyHere;
     [ObservableProperty] bool _notify;
     [ObservableProperty] string? _message;
     [ObservableProperty] bool _messageIsError;
@@ -181,24 +201,25 @@ public sealed partial class MainVm : ObservableObject
     public bool CanUpdateAll => !IsPending("update-all");
     public bool CanFixAll => !IsPending("fix-all");
     public bool ManyFixes => Problems.Count(p => p.HasFix) > 1;
-    public bool NoModCards => NothingMatches(ModCards);
-    public bool NoWorldCards => NothingMatches(WorldCards);
-    public bool HasPackCards => PackCards.Count > 0;
-    bool NothingMatches(ObservableCollection<CardVm> cards) => cards.Count == 0 && !NoCards && Catalog is not null;
+    public bool NoModRows => ModRows.Count == 0;
+    public bool NoPackRows => PackRows.Count == 0;
+    public bool NoWorldRows => WorldRows.Count == 0;
     public bool NoFolder => Folder is null;
     public bool HasFolder => Folder is not null;
-    public bool NoProblems => Problems.Count == 0 && HasFolder && ModsWarning is null;
+    public bool NoProblems => OnlyHere && Problems.Count == 0 && HasFolder && ModsWarning is null;
     /// <summary>Why mods may not show up in the game: which entry the launcher last started.</summary>
     [ObservableProperty] string? _modsWarning;
-    public bool ShowModsHelp => Mods.Any(m => m.Enabled && m.Item.Loader is "fabric") && ModsWarning is null;
+    public bool ShowModsHelp => OnlyHere && ModsHelp is not "";
     [ObservableProperty] string _modsHelp = "";
-    public bool NoMods => Mods.Count == 0;
-    public bool NoPacks => Packs.Count == 0;
-    public bool NoWorlds => Worlds.Count == 0;
     public bool NoBackups => BackupList.Count == 0;
     public bool HasProblems => Problems.Count > 0;
-    public string PcTab => Problems.Count > 0 ? $"On this PC ({Text.Count(Problems.Count, "problem")})" : "On this PC";
-    public string GetTab => Updates > 0 ? $"Get ({Text.Count(Updates, "update")})" : "Get";
+    public string HomeTab => (Updates, Problems.Count) switch
+    {
+        (0, 0) => "Mods & maps",
+        (var u, 0) => $"Mods & maps ({Text.Count(u, "update")})",
+        (0, var p) => $"Mods & maps ({Text.Count(p, "problem")})",
+        var (u, p) => $"Mods & maps ({Text.Count(u, "update")}, {Text.Count(p, "problem")})",
+    };
     public string About => $"Mod & Map Manager {_s.AppVersion}";
 
     public MainVm(Services services)
@@ -286,9 +307,8 @@ public sealed partial class MainVm : ObservableObject
         Game = pick;
         _loading = false;
 
-        Fill(Mods, items.Where(i => i.Kind == Kind.Mod).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).Select(i => new ItemVm(this, i)));
-        Fill(Packs, items.Where(i => i.Kind == Kind.ResourcePack).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).Select(i => new ItemVm(this, i)));
-        Fill(Worlds, items.Where(i => i.Kind == Kind.World).OrderByDescending(i => i.LastPlayed).Select(i => new ItemVm(this, i)));
+        // Worlds with the last played one first, the rest by name.
+        _items = items.OrderByDescending(i => i.Kind == Kind.World ? i.LastPlayed : null).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).Select(i => new ItemVm(this, i)).ToList();
         Fill(BackupList, backups.Select(b => new BackupVm(this, b.Entry, b.Size)));
         BackupSummary = backups.Count == 0 ? "" : $"{Text.Count(backups.Count, "backup")}, {Text.Size(backups.Sum(b => b.Size))} in total. Deleting old ones frees up space.";
         ShowForGame();
@@ -303,13 +323,13 @@ public sealed partial class MainVm : ObservableObject
         var updates = AllUpdates();
         Updates = updates.Count;
         UpdateAllText = $"Update all ({updates.Count})";
-        foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoBackups), nameof(HomeTab) }) OnPropertyChanged(n);
     }
 
     /// <summary>Did the mods load? Minecraft's own log of the last start tells.</summary>
     (string Help, string? Warning) AboutLastStart()
     {
-        var mods = Mods.Where(m => m.Enabled && m.Item.Loader is "fabric").Select(m => m.Item).ToList();
+        var mods = _items.Where(m => m.IsMod && m.Item.Enabled && m.Item.Loader is "fabric").Select(m => m.Item).ToList();
         if (Folder is null || Game is null || mods.Count == 0) return ("", null);
         const string everywhere = "Mods work in every world and map, whenever Minecraft is started with Fabric.";
         if (LastStart.Read(Folder) is not { } last || last.BeforeModsChanged(Folder))
@@ -327,30 +347,49 @@ public sealed partial class MainVm : ObservableObject
     void ShowCards()
     {
         var all = Catalog?.Projects ?? [];
-        var found = all.Where(p => Search.Trim() is "" || (p.Name + " " + p.Description).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)).Select(CardFor).ToList();
-        Show(ModCards, Kind.Mod);
-        Show(PackCards, Kind.ResourcePack);
-        Show(WorldCards, Kind.World);
-        NoCards = found.Count == 0 && Catalog is not null;
-        NoCardsText = all.Count == 0 ? "No Minecraft mods, resource packs or worlds were found on this GitHub profile." : "Nothing matches.";
-        foreach (var n in new[] { nameof(NoModCards), nameof(NoWorldCards), nameof(HasPackCards) }) OnPropertyChanged(n);
+        var search = Search.Trim();
+        bool Match(params string[] texts) => search is "" || texts.Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase));
+        var cards = all.Select(CardFor).Where(c => (c.Here || !OnlyHere) && Match([c.Name, c.Description, .. c.Items.Select(i => i.Name)])).ToList();
+        var known = all.Select(p => p.Id).ToHashSet();
+        var others = _items.Where(i => (i.Item.ProjectId is not { } id || !known.Contains(id)) && Match(i.Name, i.Item.FileName)).ToList();
+        Show(ModRows, Kind.Mod);
+        Show(PackRows, Kind.ResourcePack);
+        Show(WorldRows, Kind.World);
+        // With the filter on, empty columns stay: they have the links to the folders.
+        NoCards = cards.Count + others.Count == 0 && (search is not "" || !OnlyHere) && Catalog is not null;
+        NoCardsText = search is "" ? "No Minecraft mods, resource packs or worlds were found on this GitHub profile." : "Nothing matches.";
+        foreach (var n in new[] { nameof(NoModRows), nameof(NoPackRows), nameof(NoWorldRows) }) OnPropertyChanged(n);
 
-        // Cards stay where they are when nothing was added or removed: you may be clicking one while the queue is running.
-        void Show(ObservableCollection<CardVm> to, Kind kind)
+        void Show(ObservableCollection<object> to, Kind kind) =>
+            Sync(to, [.. cards.Where(c => c.Kind == kind), .. others.Where(i => i.Kind == kind)]);
+    }
+
+    /// <summary>Changes only what's different, so cards stay where they are: you may be clicking one while the queue is running.</summary>
+    static void Sync(ObservableCollection<object> to, List<object> want)
+    {
+        for (var i = to.Count - 1; i >= 0; i--) if (!want.Contains(to[i])) to.RemoveAt(i);
+        for (var i = 0; i < want.Count; i++)
         {
-            var cards = found.Where(c => c.Kind == kind).ToList();
-            if (!to.SequenceEqual(cards)) Fill(to, cards);
+            if (i < to.Count && to[i] == want[i]) continue;
+            var at = to.IndexOf(want[i]);
+            if (at < 0) to.Insert(i, want[i]); else to.Move(at, i);
         }
     }
 
     CardVm CardFor(Project p)
     {
         var card = _cards.GetValueOrDefault(p.Id);
-        if (card is not null && card.Project == p && card.HadVariant == card.InstalledVariant) { card.Update(); return card; }
-        var made = _cards[p.Id] = new CardVm(this, p, Installed);
-        // The list was read again from GitHub: keep the style you picked.
-        if (card?.Variant is { } picked && card.HadVariant == made.HadVariant) made.Variant = made.Variants.FirstOrDefault(v => v == picked) ?? made.Variant;
-        return made;
+        if (card is null || card.Project != p || card.HadVariant != card.InstalledVariant)
+        {
+            var made = _cards[p.Id] = new CardVm(this, p, Installed);
+            // The list was read again from GitHub: keep the style you picked.
+            if (card?.Variant is { } picked && card.HadVariant == made.HadVariant) made.Variant = made.Variants.FirstOrDefault(v => v == picked) ?? made.Variant;
+            card = made;
+        }
+        var items = _items.Where(i => i.Item.ProjectId == p.Id).ToList();
+        if (!card.Items.SequenceEqual(items)) card.Items = items;
+        card.Update();
+        return card;
     }
 
     /// <summary>Mods and packs with a newer version. Worlds are left out: a new copy of a world is something to choose.</summary>
@@ -364,6 +403,9 @@ public sealed partial class MainVm : ObservableObject
     }
 
     partial void OnSearchChanged(string value) => ShowCards();
+    partial void OnOnlyHereChanged(bool value) => ShowCards();
+    [RelayCommand] void ShowEverything() => OnlyHere = false;
+    [RelayCommand] void ShowOnThisPc() => OnlyHere = true;
     partial void OnPageChanged(Page value) { if (Idle) Dismiss(); }
 
     partial void OnFolderChanged(GameFolder? value)

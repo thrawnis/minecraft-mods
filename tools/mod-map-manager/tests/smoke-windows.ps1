@@ -44,7 +44,7 @@ try {
     Find ([System.Windows.Automation.ControlType]::Button) "Install" | Out-Null
     Shot "2-get"
     Click "Install"
-    Find ([System.Windows.Automation.ControlType]::Button) "Installed" | Out-Null
+    Find ([System.Windows.Automation.ControlType]::Button) "Remove" | Out-Null
     Shot "3-installed"
     $mods = Get-ChildItem "$mc\mods\*.jar"; $mods | ForEach-Object { Write-Host "Installed $($_.Name)" }
     if ($mods.Count -ne 2) { throw "Expected the mod and Fabric API." }

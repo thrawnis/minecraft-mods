@@ -112,8 +112,8 @@ public sealed partial class MainVm
     {
         WaitingText = Waiting.Count == 0 ? "" : $"Next ({Waiting.Count})";
         OnPropertyChanged(nameof(HasWaiting));
-        foreach (var c in ModCards.Concat(PackCards).Concat(WorldCards)) c.Update();
-        foreach (var i in Mods.Concat(Packs).Concat(Worlds)) i.QueueChanged();
+        foreach (var c in Cards) c.Update();
+        foreach (var i in _items) i.QueueChanged();
         foreach (var p in Problems) p.QueueChanged();
         foreach (var b in BackupList) b.QueueChanged();
         OnPropertyChanged(nameof(CanPlay));

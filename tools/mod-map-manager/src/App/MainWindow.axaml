@@ -5,46 +5,73 @@
         Width="1200" Height="800" MinWidth="920" MinHeight="520" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Bg}" FontFamily="fonts:Inter#Inter">
 
+  <Window.Resources>
+    <DataTemplate x:Key="ItemActions" x:DataType="a:ItemVm">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding Free}">
+        <ToggleSwitch IsChecked="{Binding Enabled}" IsVisible="{Binding HasSwitch}" AutomationProperties.Name="{Binding SwitchName}" />
+        <Button Content="Back up" Command="{Binding BackUpCommand}" IsVisible="{Binding IsWorld}" />
+        <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Moves it to Backups, so you can bring it back" />
+      </StackPanel>
+    </DataTemplate>
+  </Window.Resources>
+
   <Window.DataTemplates>
     <DataTemplate x:DataType="a:CardVm">
       <Border Classes="edge" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Margin="0,0,0,10">
       <Border Classes="card">
-        <Grid ColumnDefinitions="40,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8">
+        <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
           <Border Classes="tile" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Width="40" Height="40">
             <PathIcon Data="{Binding Kind, Converter={x:Static a:Convert.Icon}}" Width="22" Height="22" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock Classes="name" Text="{Binding Name}" />
+            <WrapPanel>
+              <TextBlock Classes="name" Text="{Binding Name}" Margin="0,0,8,0" />
+              <Border Classes="tag" IsVisible="{Binding Here}"><TextBlock Text="On this PC" /></Border>
+            </WrapPanel>
             <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="13.5" ToolTip.Tip="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" Text="{Binding Meta}" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Copies}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="a:ItemVm">
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,8" Margin="0,2,0,0">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                      <TextBlock Classes="muted" Text="{Binding Short}" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip.Tip="{Binding Detail}" />
+                      <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ItemActions}" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <DockPanel>
+            <Button Classes="link" Content="How to use it" Command="{Binding ReadMoreCommand}" Margin="-8,0,8,0" VerticalAlignment="Center" ToolTip.Tip="Opens the instructions on GitHub" />
+            <WrapPanel ItemsAlignment="End" ItemSpacing="8" LineSpacing="6">
+              <ContentControl Content="{Binding Only}" ContentTemplate="{StaticResource ItemActions}" IsVisible="{Binding HasOnly}" />
+              <Button Classes="link" Content="Install a fresh copy" Command="{Binding InstallCommand}" IsVisible="{Binding CanAddCopy}" ToolTip.Tip="Adds a new, unplayed copy next to the one you have" />
+              <ComboBox ItemsSource="{Binding Variants}" SelectedItem="{Binding Variant}" IsVisible="{Binding HasVariants}" IsEnabled="{Binding CanPickVariant}" AutomationProperties.Name="Style" />
+              <Button Classes="main" Content="{Binding Button}" Command="{Binding InstallCommand}" IsVisible="{Binding ShowButton}" IsEnabled="{Binding CanInstall}" MinWidth="120" HorizontalContentAlignment="Center" />
+            </WrapPanel>
+            </DockPanel>
           </StackPanel>
-          <DockPanel Grid.Row="1" Grid.Column="1" LastChildFill="False">
-            <Button DockPanel.Dock="Left" Classes="link" Content="How to use it" Command="{Binding ReadMoreCommand}" Margin="-8,0,0,0" ToolTip.Tip="Opens the instructions on GitHub" />
-            <Button DockPanel.Dock="Right" Classes="main" Classes.done="{Binding IsInstalled}" Content="{Binding Button}" Command="{Binding InstallCommand}" IsEnabled="{Binding CanInstall}" MinWidth="120" HorizontalContentAlignment="Center" />
-            <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Variants}" SelectedItem="{Binding Variant}" IsVisible="{Binding HasVariants}" IsEnabled="{Binding CanPickVariant}" Margin="0,0,8,0" AutomationProperties.Name="Style" />
-            <Button DockPanel.Dock="Right" Classes="link" Content="Install a fresh copy" Command="{Binding InstallCommand}" IsVisible="{Binding CanAddCopy}" Margin="0,0,4,0" ToolTip.Tip="Adds a new, unplayed copy next to the one you have" />
-          </DockPanel>
         </Grid>
       </Border>
       </Border>
     </DataTemplate>
 
     <DataTemplate x:DataType="a:ItemVm">
-      <Border Classes="edge" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Margin="0,0,0,8">
-      <Border Classes="card" Padding="16,10">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-          <StackPanel Spacing="3" VerticalAlignment="Center">
+      <Border Classes="edge" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Margin="0,0,0,10">
+      <Border Classes="card">
+        <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="12">
+          <Border Classes="tile" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Width="40" Height="40">
+            <PathIcon Data="{Binding Kind, Converter={x:Static a:Convert.Icon}}" Width="22" Height="22" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
             <WrapPanel>
               <TextBlock Classes="name" Text="{Binding Name}" Margin="0,0,8,0" />
-              <Border Classes="tag" IsVisible="{Binding IsMine}"><TextBlock Text="From your GitHub" /></Border>
+              <Border Classes="tag"><TextBlock Text="{Binding Origin}" /></Border>
             </WrapPanel>
-            <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+            <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
           </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsEnabled="{Binding Free}">
-            <ToggleSwitch IsChecked="{Binding Enabled}" IsVisible="{Binding HasSwitch}" AutomationProperties.Name="{Binding SwitchName}" />
-            <Button Content="Back up" Command="{Binding BackUpCommand}" IsVisible="{Binding IsWorld}" />
-            <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Moves it to Backups, so you can bring it back" />
-          </StackPanel>
+          <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ItemActions}" VerticalAlignment="Center" />
         </Grid>
       </Border>
       </Border>
@@ -91,8 +118,7 @@
       <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="20,10">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="4">
-            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Get}" Content="{Binding GetTab}" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Get}" />
-            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Pc}" Content="{Binding PcTab}" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Pc}" />
+            <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Home}" Content="{Binding HomeTab}" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Home}" />
             <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Backups}" Content="Backups" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Backups}" />
             <Button Classes="tab" Classes.on="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Settings}" Content="Settings" Command="{Binding GoCommand}" CommandParameter="{x:Static a:Page.Settings}" />
           </StackPanel>
@@ -156,56 +182,45 @@
       </StackPanel>
 
       <Panel>
-        <!-- Get -->
-        <DockPanel Margin="20,12,0,0" IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Get}">
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,20,0">
-            <TextBox Text="{Binding Search}" PlaceholderText="Search" Width="280" HorizontalAlignment="Left" />
-            <Button Grid.Column="1" Content="Check again" Command="{Binding CheckGitHubCommand}" IsEnabled="{Binding Idle}" />
-            <Button Grid.Column="2" Classes="main" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding Updates}" IsEnabled="{Binding CanUpdateAll}" />
+        <!-- Everything, or only what's on this PC -->
+        <DockPanel Margin="20,12,0,0" IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Home}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,20,8">
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="2" Background="{DynamicResource Card}">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="tab filter" Classes.on="{Binding !OnlyHere}" Content="Everything" Command="{Binding ShowEverythingCommand}" />
+                <Button Classes="tab filter" Classes.on="{Binding OnlyHere}" Content="On this PC" Command="{Binding ShowOnThisPcCommand}" />
+              </StackPanel>
+            </Border>
+            <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search" Width="260" HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Content="Check again" Command="{Binding CheckGitHubCommand}" IsEnabled="{Binding Idle}" VerticalAlignment="Center" />
+            <Button Grid.Column="3" Classes="main" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding Updates}" IsEnabled="{Binding CanUpdateAll}" VerticalAlignment="Center" />
           </Grid>
           <ScrollViewer>
             <StackPanel Margin="0,0,20,20">
+              <Border Classes="say" IsVisible="{Binding NoProblems}" Margin="0,8,0,0"><TextBlock Text="No problems found." /></Border>
+              <StackPanel IsVisible="{Binding HasProblems}">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Problems" /><Button Grid.Column="1" Classes="main" Content="Fix all" Command="{Binding FixAllCommand}" IsVisible="{Binding ManyFixes}" IsEnabled="{Binding CanFixAll}" VerticalAlignment="Center" /></Grid>
+                <ItemsControl ItemsSource="{Binding Problems}" />
+                <TextBlock Classes="muted" Text="Everything a fix replaces or removes goes to Backups." />
+              </StackPanel>
               <TextBlock Classes="muted" Text="{Binding NoCardsText}" IsVisible="{Binding NoCards}" Margin="0,16,0,0" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding !NoCards}">
                 <StackPanel>
-                  <TextBlock Classes="h2 mod" Text="Mods" />
-                  <TextBlock Classes="muted" Text="No mods here." IsVisible="{Binding NoModCards}" /><ItemsControl ItemsSource="{Binding ModCards}" />
-                  <TextBlock Classes="h2 pack" Text="Resource packs" IsVisible="{Binding HasPackCards}" /><ItemsControl ItemsSource="{Binding PackCards}" />
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 mod" Text="Mods" /><Button Grid.Column="1" Classes="link" Content="Open mods folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.Mod}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
+                  <Border Classes="warn" IsVisible="{Binding ModsWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,10"><TextBlock Text="{Binding ModsWarning}" TextWrapping="Wrap" /></Border>
+                  <TextBlock Classes="muted" Text="{Binding ModsHelp}" IsVisible="{Binding ShowModsHelp}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                  <TextBlock Classes="muted" Text="No mods here." IsVisible="{Binding NoModRows}" /><ItemsControl ItemsSource="{Binding ModRows}" />
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 pack" Text="Resource packs" /><Button Grid.Column="1" Classes="link" Content="Open resource packs folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.ResourcePack}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
+                  <TextBlock Classes="muted" Text="No resource packs here." IsVisible="{Binding NoPackRows}" /><ItemsControl ItemsSource="{Binding PackRows}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1">
-                  <TextBlock Classes="h2 map" Text="Maps &amp; worlds" />
-                  <TextBlock Classes="muted" Text="No worlds here." IsVisible="{Binding NoWorldCards}" /><ItemsControl ItemsSource="{Binding WorldCards}" />
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 map" Text="Maps &amp; worlds" /><Button Grid.Column="1" Classes="link" Content="Open worlds folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.World}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
+                  <TextBlock Classes="muted" Text="No worlds here." IsVisible="{Binding NoWorldRows}" /><ItemsControl ItemsSource="{Binding WorldRows}" />
                 </StackPanel>
               </Grid>
             </StackPanel>
           </ScrollViewer>
         </DockPanel>
-
-        <!-- On this PC -->
-        <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Pc}">
-          <StackPanel Margin="20,0,20,20">
-            <Border Classes="say" IsVisible="{Binding NoProblems}" Margin="0,12,0,0"><TextBlock Text="No problems found." /></Border>
-            <StackPanel IsVisible="{Binding HasProblems}">
-              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Problems" /><Button Grid.Column="1" Classes="main" Content="Fix all" Command="{Binding FixAllCommand}" IsVisible="{Binding ManyFixes}" IsEnabled="{Binding CanFixAll}" VerticalAlignment="Center" /></Grid>
-              <ItemsControl ItemsSource="{Binding Problems}" />
-              <TextBlock Classes="muted" Text="Everything a fix replaces or removes goes to Backups." />
-            </StackPanel>
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-              <StackPanel>
-                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 mod" Text="Mods" /><Button Grid.Column="1" Classes="link" Content="Open mods folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.Mod}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
-                <Border Classes="warn" IsVisible="{Binding ModsWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,10"><TextBlock Text="{Binding ModsWarning}" TextWrapping="Wrap" /></Border>
-                <TextBlock Classes="muted" Text="{Binding ModsHelp}" IsVisible="{Binding ShowModsHelp}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                <TextBlock Classes="muted" Text="No mods installed." IsVisible="{Binding NoMods}" /><ItemsControl ItemsSource="{Binding Mods}" />
-                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 pack" Text="Resource packs" /><Button Grid.Column="1" Classes="link" Content="Open resource packs folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.ResourcePack}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
-                <TextBlock Classes="muted" Text="No resource packs installed." IsVisible="{Binding NoPacks}" /><ItemsControl ItemsSource="{Binding Packs}" />
-              </StackPanel>
-              <StackPanel Grid.Column="1">
-                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 map" Text="Maps &amp; worlds" /><Button Grid.Column="1" Classes="link" Content="Open worlds folder" Command="{Binding OpenKindFolderCommand}" CommandParameter="{x:Static c:Kind.World}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
-                <TextBlock Classes="muted" Text="No worlds yet." IsVisible="{Binding NoWorlds}" /><ItemsControl ItemsSource="{Binding Worlds}" />
-              </StackPanel>
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
 
         <!-- Backups -->
         <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Backups}">
