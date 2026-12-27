@@ -100,9 +100,9 @@ public class UiTests
         }
     }
 
-    static Services For(Pc pc, List<string>? opened = null, HttpClient? http = null, IGameWatcher? watcher = null, Func<string, string?, bool>? openApp = null, string version = "1.0.0") => new()
+    static Services For(Pc pc, List<string>? opened = null, HttpClient? http = null, IGameWatcher? watcher = null, Func<string, string?, bool>? openApp = null, string version = "1.0.0", string user = "someone") => new()
     {
-        DataDir = Path.Combine(pc.Root, "data"), Http = http ?? pc.Http, Finder = new GameFolderFinder(pc.AppData, pc.Root), Watcher = watcher ?? pc.Watcher,
+        GitHubUser = user, DataDir = Path.Combine(pc.Root, "data"), Http = http ?? pc.Http, Finder = new GameFolderFinder(pc.AppData, pc.Root), Watcher = watcher ?? pc.Watcher,
         OpenApp = openApp ?? ((name, _) => { opened?.Add(name); return true; }), Open = t => opened?.Add(t), SetStartup = on => opened?.Add("startup " + on), ExePath = Path.Combine(pc.Root, "app.exe"), AppVersion = version,
     };
 
@@ -139,10 +139,7 @@ public class UiTests
 
     static async Task<Driver> SignedIn(Services s)
     {
-        var d = await Open(s);
-        d.Vm.UserInput = "https://github.com/someone/";
-        await d.Click("Start");
-        return d;
+        return await Open(s);
     }
 
     static string Mods(Pc pc) => string.Join(" ", Directory.Exists(pc.Game.Mods) ? Directory.GetFiles(pc.Game.Mods).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal) : []);
@@ -154,13 +151,8 @@ public class UiTests
         Publish(pc, "1.0.0");
         var opened = new List<string>();
         var d = await Open(For(pc, opened));
-        Assert.True(d.Sees("Found on this PC: Minecraft Launcher"));
+        Assert.True(d.Sees("You can turn that off in Settings."));
         d.Shot("welcome");
-        d.Vm.UserInput = "nobody-here";
-        await d.Click("Start");
-        Assert.True(d.Sees("no GitHub profile"));
-        d.Vm.UserInput = "https://github.com/someone/";
-        await d.Click("Start");
         Assert.Contains("startup True", opened);
 
         await d.Click("Install", "Forever Flying");
@@ -204,6 +196,15 @@ public class UiTests
         await d.Click("Yes, delete", copy.Title);
         Assert.DoesNotContain(d.Vm.BackupList, b => b.Title == copy.Title);
         await d.Click("Settings");
+        await d.Click(d.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.IsEffectivelyVisible));
+        Assert.Equal("startup False", opened[^1]);
+        d.Window.Close();
+
+        // What was chosen is kept, and the welcome isn't said again.
+        d = await Open(For(pc, opened));
+        Assert.False(d.Vm.Notify);
+        Assert.False(d.Sees("Welcome!"));
+        Assert.Equal("startup False", opened[^1]);
         d.Window.Close();
     });
 
@@ -468,9 +469,8 @@ public class UiTests
         pc.Put("mods/some-other-mod-2.1.0.jar", Pc.ModJar("some-other-mod", "2.1.0", ">=26.1", "fabric-api"));
         pc.Put("mods/old-mod-1.4.jar", Pc.ModJar("old-mod", "1.4", "~1.21"));
         pc.Put("saves/New World/level.dat", Pc.LevelDat("My Survival World", "26.3", DateTimeOffset.Now.AddDays(-2).ToUnixTimeMilliseconds()));
-        var d = await Open(For(pc, http: http, watcher: new GameWatcher(), version: "99.0.0"));
-        d.Vm.UserInput = user;
-        await d.Click("Start");
+        var d = await Open(For(pc, http: http, watcher: new GameWatcher(), version: "99.0.0", user: user));
+        await d.Click("OK");
         Assert.True(d.Vm.Catalog!.Projects.Count >= 15, string.Join(", ", d.Vm.Catalog.Projects.Select(p => p.Name)));
         d.Shot("get");
         // Several clicks in a row, the first one on a larger world.

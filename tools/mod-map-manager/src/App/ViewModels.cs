@@ -136,6 +136,7 @@ public sealed partial class MainVm : ObservableObject
     readonly GitHubCatalog _github;
     readonly Manager _manager;
     readonly AppSettings _settings;
+    readonly bool _firstStart;
     BackupEntry? _undo;
     bool _loading;
 
@@ -155,8 +156,6 @@ public sealed partial class MainVm : ObservableObject
     public ObservableCollection<BackupVm> BackupList { get; } = [];
 
     [ObservableProperty] Page _page;
-    [ObservableProperty] bool _welcome;
-    [ObservableProperty] string _userInput = "";
     [ObservableProperty] GameFolder? _folder;
     [ObservableProperty] string? _game;
     [ObservableProperty] string _search = "";
@@ -180,7 +179,7 @@ public sealed partial class MainVm : ObservableObject
     public bool NoWorldCards => NothingMatches(WorldCards);
     public bool HasPackCards => PackCards.Count > 0;
     bool NothingMatches(ObservableCollection<CardVm> cards) => cards.Count == 0 && !NoCards && Catalog is not null;
-    public bool NoFolder => Folder is null && !Welcome;
+    public bool NoFolder => Folder is null;
     public bool HasFolder => Folder is not null;
     public bool NoProblems => Problems.Count == 0 && HasFolder;
     public bool NoMods => Mods.Count == 0;
@@ -191,18 +190,16 @@ public sealed partial class MainVm : ObservableObject
     public string PcTab => Problems.Count > 0 ? $"On this PC ({Text.Count(Problems.Count, "problem")})" : "On this PC";
     public string GetTab => Updates > 0 ? $"Get ({Text.Count(Updates, "update")})" : "Get";
     public string About => $"Mod & Map Manager {_s.AppVersion}";
-    public string FoundText => Folders.Count == 0 ? "Minecraft wasn't found on this PC. You can choose its folder in the next step."
-        : $"Found on this PC: {string.Join(", ", Folders.Take(4).Select(f => f.Name))}{(Folders.Count > 4 ? $" and {Folders.Count - 4} more" : "")}";
 
     public MainVm(Services services)
     {
         _s = services;
+        _firstStart = !File.Exists(_s.SettingsFile);
         _settings = Json.Load<AppSettings>(_s.SettingsFile) ?? new AppSettings();
+        if (_firstStart) _settings.CheckAtStartup = true;
         _github = new GitHubCatalog(_s.Http, Path.Combine(_s.DataDir, "catalog.json"));
         _manager = new Manager(_s.Http, new BackupStore(Path.Combine(_s.DataDir, "Backups")), _s.Watcher);
-        _welcome = _settings.GitHubUser is null;
-        _userInput = _settings.GitHubUser ?? "";
-        _notify = _settings.CheckAtStartup || _welcome;
+        _notify = _settings.CheckAtStartup;
     }
 
     /// <summary>The same for a file that was turned on or off meanwhile.</summary>
@@ -226,40 +223,15 @@ public sealed partial class MainVm : ObservableObject
             });
             return undone.Count == 0 ? null : $"The app was interrupted last time, so this was put back as it was: {string.Join(", ", undone)}.";
         }, refresh: false);
-        if (Welcome) return;
+        Save();
         if (_settings.CheckAtStartup) Quietly(() => _s.SetStartup(true)); // the .exe may have been moved
-        Catalog = _github.Cached(_settings.GitHubUser!);
+        Catalog = _github.Cached(_s.GitHubUser);
         await Rescan();
         await CheckGitHub();
+        if (_firstStart) AddResult("Welcome! When Windows starts, the app checks whether there's something new. You can turn that off in Settings.", MessageIsError && Message is not null);
     }
 
     void Quietly(Action a) { try { a(); } catch (Exception e) { _s.Log(e); } }
-
-    [RelayCommand]
-    async Task Begin()
-    {
-        var user = CleanUser(UserInput);
-        if (!GitHubCatalog.ValidUser(user)) { Say("Type your GitHub username, for example the part after github.com/ in your profile's address.", true); return; }
-        var ok = await Run("Reading your GitHub profile", async (_, ct) => { Catalog = await _github.FetchAsync(user, ct); return null; }, refresh: false);
-        if (!ok) return;
-        _settings.GitHubUser = user;
-        _settings.CheckAtStartup = Notify;
-        Save();
-        Quietly(() => _s.SetStartup(Notify));
-        UserInput = user;
-        Welcome = false;
-        Page = Page.Get;
-        AfterCatalog();
-        await Rescan();
-    }
-
-    /// <summary>Accepts a pasted profile address as well as a name.</summary>
-    static string CleanUser(string s)
-    {
-        s = s.Trim().TrimStart('@');
-        var i = s.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
-        return (i >= 0 ? s[(i + 11)..] : s).Split('/', '?')[0];
-    }
 
     void FindFolders()
     {
@@ -269,13 +241,12 @@ public sealed partial class MainVm : ObservableObject
         foreach (var f in list) Folders.Add(f);
         Folder = Folders.FirstOrDefault(f => f.Path == _settings.Folder) ?? Folders.FirstOrDefault();
         _loading = false;
-        OnPropertyChanged(nameof(FoundText));
     }
 
     [RelayCommand]
     Task CheckGitHub() => Run("Checking GitHub", async (_, ct) =>
     {
-        Catalog = await _github.FetchAsync(_settings.GitHubUser!, ct);
+        Catalog = await _github.FetchAsync(_s.GitHubUser, ct);
         AfterCatalog();
         return null;
     }, keys: "check");
@@ -384,7 +355,6 @@ public sealed partial class MainVm : ObservableObject
 
     partial void OnNotifyChanged(bool value)
     {
-        if (Welcome) return;
         _settings.CheckAtStartup = value;
         Save();
         Quietly(() => _s.SetStartup(value));
@@ -546,7 +516,8 @@ public sealed partial class MainVm : ObservableObject
     /// <summary>For the check at Windows start: what's new, or null when there's nothing to say.</summary>
     public async Task<string?> NewsAsync()
     {
-        if (_settings.GitHubUser is not { } user || !_settings.CheckAtStartup) return null;
+        if (!_settings.CheckAtStartup) return null;
+        var user = _s.GitHubUser;
         var before = _github.Cached(user)?.Projects.Select(p => p.Id).ToHashSet();
         FindFolders();
         Catalog = await _github.FetchAsync(user);

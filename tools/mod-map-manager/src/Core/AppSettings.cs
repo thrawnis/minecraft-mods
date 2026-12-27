@@ -2,7 +2,6 @@ namespace ModMapManager.Core;
 
 public sealed class AppSettings
 {
-    public string? GitHubUser { get; set; }
     public string? Folder { get; set; }
     public List<string> CustomFolders { get; set; } = [];
     /// <summary>The Minecraft version picked for each game folder.</summary>

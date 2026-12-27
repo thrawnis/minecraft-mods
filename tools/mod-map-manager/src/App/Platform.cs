@@ -8,6 +8,8 @@ namespace ModMapManager.App;
 /// <summary>Everything outside the app that it touches, in one place so tests can swap it.</summary>
 public sealed class Services
 {
+    /// <summary>The GitHub profile this app is for. Change it here to use the app with another one.</summary>
+    public string GitHubUser { get; init; } = "thrawnis";
     public required string DataDir { get; init; }
     public required HttpClient Http { get; init; }
     public required GameFolderFinder Finder { get; init; }

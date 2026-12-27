@@ -1,6 +1,6 @@
 # Mod & Map Manager
 
-A Windows app that shows the Minecraft mods, resource packs and worlds on your GitHub profile next to what's installed on your PC, and installs, updates, backs up and removes them for you.
+A Windows app that shows the Minecraft mods, resource packs and worlds on this GitHub profile next to what's installed on your PC, and installs, updates, backs up and removes them for you.
 
 ![The Get page](docs/get.png)
 
@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.1.0 |
+| **App version** | 1.1.1 |
 
 ## Dependencies
 
@@ -22,10 +22,10 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.1.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.1.1.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
-5. Type your GitHub username and press **Start**. No password is needed; only public projects are read.
+5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
 
 ## Usage
 
@@ -36,7 +36,7 @@ Mods and resource packs are on the left, maps and worlds on the right.
 | **Get** | Everything on your GitHub, with one button each: **Install**, **Update** or **Installed**. **Update all** does every mod and resource pack at once. |
 | **On this PC** | Everything installed, including things from elsewhere. Turn mods and packs on or off, back up worlds, or remove things. Problems are listed at the top with a **Fix** button. |
 | **Backups** | Every change, with **Undo** or **Restore**. |
-| **Settings** | Username, notifications and Minecraft folders. |
+| **Settings** | Notifications and Minecraft folders. |
 
 At the top right, choose which Minecraft to manage and which **Version** you play with mods. The app picks the matching files.
 
@@ -75,7 +75,7 @@ At the top right, choose which Minecraft to manage and which **Version** you pla
 
 ### How the app finds projects
 
-It reads your public repositories (not forks) and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`. A mod with one file for several versions leaves `+mc…` out and says so in the table's Minecraft column, for example "Any 26.x".
+It reads the public repositories of one GitHub profile, set by `GitHubUser` in `src/App/Platform.cs`. It goes through all of them except forks and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`. A mod with one file for several versions leaves `+mc…` out and says so in the table's Minecraft column, for example "Any 26.x".
 
 ## Building from source
 
@@ -94,6 +94,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.1.1** — The GitHub username is built in, so there is nothing to type at the first start.
 - **1.1.0** — Two columns: mods on the left, maps and worlds on the right. Clicks line up while something is running. A **Play** button opens your launcher.
 - **1.0.1** — Understands mods that have one file for every Minecraft 26.x.
 - **1.0.0** — Initial release.

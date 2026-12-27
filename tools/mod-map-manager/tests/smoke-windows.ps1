@@ -1,5 +1,5 @@
 # Operates the finished .exe on Windows like a person would: first start, one install, then checks what happened.
-param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$User, [string]$Catalog, [string]$Shots = "shots")
+param([Parameter(Mandatory)][string]$Exe, [string]$Catalog, [string]$Shots = "shots")
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 if (-not $env:CI) { throw "This changes the Minecraft folder of whoever runs it, so it only runs on a build machine." }
@@ -41,9 +41,6 @@ function Click($name) { (Find ([System.Windows.Automation.ControlType]::Button) 
 
 $proc = Start-Process $Exe -PassThru
 try {
-    (Find ([System.Windows.Automation.ControlType]::Edit) $null).GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($User)
-    Shot "1-welcome"
-    Click "Start"
     Find ([System.Windows.Automation.ControlType]::Button) "Install" | Out-Null
     Shot "2-get"
     Click "Install"
