@@ -325,6 +325,34 @@ public class ManagerTests
     }
 
     [Fact]
+    public async Task A_busy_server_is_asked_again()
+    {
+        using var pc = new Pc();
+        var f = pc.Publish("a.zip", [1, 2, 3], "1.0.0");
+        var good = pc.Web.Pages[f.Url];
+        var target = Path.Combine(pc.Root, "a.zip");
+        Task Get() => new Downloader(pc.Http).DownloadAsync(f.Url, target, f.Size, f.Sha256, null, "A", null, default);
+        int Asked() => pc.Web.Asked.Count(u => u == f.Url);
+
+        pc.Web.Text(f.Url, "busy", System.Net.HttpStatusCode.ServiceUnavailable);
+        pc.Web.OnRequest = _ => { if (Asked() == 3) pc.Web.Pages[f.Url] = good; };
+        await Get();
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(target));
+        Assert.Equal(3, Asked());
+
+        // Still busy after every try: it says so. A file that isn't there isn't asked for again.
+        pc.Web.OnRequest = null;
+        pc.Web.Asked.Clear();
+        pc.Web.Text(f.Url, "busy", System.Net.HttpStatusCode.ServiceUnavailable);
+        Assert.Contains("error 503", (await Assert.ThrowsAsync<UserError>(Get)).Message);
+        Assert.Equal(3, Asked());
+        pc.Web.Asked.Clear();
+        pc.Web.Pages.Remove(f.Url);
+        await Assert.ThrowsAsync<UserError>(Get);
+        Assert.Equal(1, Asked());
+    }
+
+    [Fact]
     public async Task Versions_and_conflicts_between_mods_are_checked()
     {
         using var pc = new Pc();

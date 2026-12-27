@@ -137,7 +137,7 @@ public sealed class Fabric(HttpClient http)
     {
         try
         {
-            using var res = await http.GetAsync(url, ct);
+            using var res = await http.GetPatientlyAsync(url, HttpCompletionOption.ResponseContentRead, ct);
             if (!res.IsSuccessStatusCode) throw new UserError($"Fabric's server answered with an error ({(int)res.StatusCode}). Try again later.");
             return await res.Content.ReadAsStringAsync(ct);
         }

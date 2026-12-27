@@ -113,7 +113,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
-- **1.5.0** — **Play** warns when there are problems. Finds mods that need another version of a mod, and mods that can't be used together.
+- **1.5.0** — **Play** warns when there are problems. Finds mods that need another version of a mod, and mods that can't be used together. Tries again by itself when GitHub or Fabric is briefly too busy.
 - **1.4.0** — One page for everything, with an **On this PC** filter, instead of separate Get and On this PC pages.
 - **1.3.0** — **On this PC** says whether your mods were loaded the last time you played, and if not, why. Links on **On this PC** to the mods, resource packs and worlds folders. Results appear at the bottom, so the cards stay where they are.
 - **1.2.0** — A colour for each kind: mods green, resource packs purple, maps blue. Explains how mods work, and tells you when Minecraft was last started without Fabric.

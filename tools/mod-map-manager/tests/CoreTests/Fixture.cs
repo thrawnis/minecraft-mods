@@ -48,6 +48,7 @@ public sealed class Pc : IDisposable
     public Pc()
     {
         Http = new HttpClient(Web);
+        ModMapManager.Core.Web.Waits = [TimeSpan.Zero, TimeSpan.Zero];
         Backups = new BackupStore(Path.Combine(Root, "backups"));
         Manager = new Manager(Http, Backups, Watcher);
         var mc = Path.Combine(AppData, ".minecraft");

@@ -249,7 +249,7 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
 
     async Task<HttpResponseMessage> Send(string url, CancellationToken ct)
     {
-        try { return await http.GetAsync(url, ct); }
+        try { return await http.GetPatientlyAsync(url, HttpCompletionOption.ResponseContentRead, ct); }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !ct.IsCancellationRequested)
         {
             throw new UserError("Couldn't reach GitHub. Check your internet connection.", e);

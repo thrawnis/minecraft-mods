@@ -14,7 +14,7 @@ public sealed class Downloader(HttpClient http)
         EnsureSpace(target, size);
         try
         {
-            using var res = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var res = await http.GetPatientlyAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!res.IsSuccessStatusCode) throw new UserError($"Couldn't download {label} (error {(int)res.StatusCode}). Try again in a few minutes.");
             if (size <= 0) size = res.Content.Headers.ContentLength ?? 0;
             await using var from = await res.Content.ReadAsStreamAsync(ct);
