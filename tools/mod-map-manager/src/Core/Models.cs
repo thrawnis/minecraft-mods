@@ -47,6 +47,7 @@ public sealed record GameFolder(string Name, LauncherKind Launcher, string Path,
     public bool SkipWorlds { get; init; }
 }
 
+public sealed record ProvidedMod(string Id, string Version);
 public sealed record ModDependency(string Id, IReadOnlyList<string> Rules);
 
 /// <summary>Something found in the game folder.</summary>
@@ -57,8 +58,10 @@ public sealed record InstalledItem(Kind Kind, string Path, string Name, string V
     public string? ModId { get; init; }
     public string? Loader { get; init; }
     public IReadOnlyList<ModDependency> Depends { get; init; } = [];
-    /// <summary>Mod ids this file provides, its bundled libraries included.</summary>
-    public IReadOnlyList<string> Provides { get; init; } = [];
+    /// <summary>Mods it refuses to run with.</summary>
+    public IReadOnlyList<ModDependency> Breaks { get; init; } = [];
+    /// <summary>The mods in this file, its bundled libraries included.</summary>
+    public IReadOnlyList<ProvidedMod> Provides { get; init; } = [];
     public string? Error { get; init; }
     public string? GameVersion { get; init; }
     public DateTimeOffset? LastPlayed { get; init; }

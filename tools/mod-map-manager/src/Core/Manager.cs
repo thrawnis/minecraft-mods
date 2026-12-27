@@ -59,7 +59,8 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
     }
 
     public static bool? FitsGame(InstalledItem mod, string game) =>
-        mod.Depends.FirstOrDefault(d => d.Id == "minecraft") is { } d ? Ver.Matches(game, d.Rules) : null;
+        mod.Breaks.Any(b => b.Id == "minecraft" && Ver.Matches(game, b.Rules) == true) ? false
+        : mod.Depends.FirstOrDefault(d => d.Id == "minecraft") is { } d ? Ver.Matches(game, d.Rules) : null;
 
     // ---- Actions ----
 
@@ -85,7 +86,7 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
                 if (mod.Loader == "fabric")
                 {
                     if (await PrepareFabric(folder, game, [mod], progress, ct) is { } note) notes.Add(note);
-                    if (mod.Depends.Any(d => d.Id is FabricApiId or "fabric") && await PrepareFabricApi(folder, game, stage, catalog, progress, ct)) notes.Add("Fabric API was added too.");
+                    if (mod.Depends.FirstOrDefault(d => d.Id is FabricApiId or "fabric") is { } api && await PrepareFabricApi(folder, game, stage, catalog, api.Rules, false, progress, ct)) notes.Add("Fabric API was set up too.");
                 }
             }
             CheckNotRunning(folder); // downloads take a while: Minecraft may have been started meanwhile
@@ -136,12 +137,19 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
         return $"Fabric is set up: choose \"{name}\" in the Minecraft Launcher and press Play.";
     }
 
-    async Task<bool> PrepareFabricApi(GameFolder folder, string game, string stage, Catalog? catalog, IProgress<Progress>? progress, CancellationToken ct)
+    /// <param name="rules">The versions that will do.</param>
+    /// <param name="newer">Replace the one that's there, even if it seems to do.</param>
+    async Task<bool> PrepareFabricApi(GameFolder folder, string game, string stage, Catalog? catalog, IReadOnlyList<string> rules, bool newer, IProgress<Progress>? progress, CancellationToken ct)
     {
         var have = Scanner.Scan(WithoutWorlds(folder), catalog).Where(m => m.ModId == FabricApiId).ToList();
-        if (have.Any(m => m.Enabled && FitsGame(m, game) != false)) return false;
+        if (!newer && have.Any(m => m.Enabled && FitsGame(m, game) != false && Ver.Matches(m.Version, rules) != false)) return false;
         progress?.Report(new Progress("Finding Fabric API"));
         var api = await _fabric.FindApiAsync(game, ct);
+        if (have.Any(m => m.Enabled && m.FileName == api.FileName))
+        {
+            if (newer) throw new UserError($"You already have the newest Fabric API for Minecraft {game}. Get another version of the mod that asks for a different one.");
+            return false;
+        }
         var download = Path.Combine(stage, api.FileName);
         await _downloads.DownloadAsync(api.Url, download, 0, api.Sha256, null, "Fabric API", progress, ct);
         var mod = Scanner.ReadMod(download);
@@ -159,10 +167,10 @@ public sealed class Manager(HttpClient http, BackupStore backups, IGameWatcher w
     public Task<string> SetUpFabricAsync(GameFolder folder, string game, IEnumerable<InstalledItem> mods, IProgress<Progress>? progress, CancellationToken ct) =>
         Work(folder, async _ => await PrepareFabric(folder, game, mods, progress, ct) ?? "Fabric is ready.");
 
-    public Task<string> SetUpFabricApiAsync(GameFolder folder, string game, Catalog? catalog, IProgress<Progress>? progress, CancellationToken ct)
+    public Task<string> SetUpFabricApiAsync(GameFolder folder, string game, Catalog? catalog, IProgress<Progress>? progress, CancellationToken ct, bool newer = false)
     {
         CheckNotRunning(folder);
-        return Work(folder, async stage => await PrepareFabricApi(folder, game, stage, catalog, progress, ct) ? "Fabric API is ready." : "Fabric API was already there.");
+        return Work(folder, async stage => await PrepareFabricApi(folder, game, stage, catalog, [], newer, progress, ct) ? "Fabric API is ready." : "Fabric API was already there.");
     }
 
     /// <summary>Moves something to Backups. Nothing is deleted.</summary>

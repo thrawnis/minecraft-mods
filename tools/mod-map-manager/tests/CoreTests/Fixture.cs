@@ -92,12 +92,13 @@ public sealed class Pc : IDisposable
         return ms.ToArray();
     }
 
-    public static byte[] ModJar(string id, string version, string minecraft, string? needs = null, string[]? provides = null, string? loader = null)
+    public static byte[] ModJar(string id, string version, string minecraft, string? needs = null, string[]? provides = null, string? loader = null, Dictionary<string, object>? depends = null, Dictionary<string, object>? breaks = null)
     {
         var deps = new Dictionary<string, object> { ["minecraft"] = minecraft };
         if (needs is not null) deps[needs] = "*";
         if (loader is not null) deps["fabricloader"] = loader;
-        return Zip(("fabric.mod.json", JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, id, version, name = id, depends = deps, provides = provides ?? [] })));
+        foreach (var (k, v) in depends ?? []) deps[k] = v;
+        return Zip(("fabric.mod.json", JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, id, version, name = id, depends = deps, breaks = breaks ?? [], provides = provides ?? [] })));
     }
 
     public static byte[] PackZip(string text = "x") => Zip(("pack.mcmeta", Encoding.UTF8.GetBytes("{\"pack\":{\"description\":\"" + text + "\"}}")));

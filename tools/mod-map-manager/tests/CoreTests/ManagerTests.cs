@@ -325,6 +325,49 @@ public class ManagerTests
     }
 
     [Fact]
+    public async Task Versions_and_conflicts_between_mods_are_checked()
+    {
+        using var pc = new Pc();
+        List<Problem> Check() => ProblemChecker.Check(pc.Manager, pc.Game, pc.Scan(), "26.3", null).Where(p => !p.Title.StartsWith("Fabric isn't ready")).ToList();
+        static Dictionary<string, object> D(string id, object rule) => new() { [id] = rule };
+
+        // A library that's too old, and one that's right.
+        pc.Put("mods/lib.jar", Pc.ModJar("lib", "1.5.0", "*"));
+        pc.Put("mods/fine.jar", Pc.ModJar("fine", "1", "*", depends: D("lib", new[] { ">=9", "1.5.x", "2.1.x" })));
+        Assert.Empty(Check());
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", depends: D("lib", ">=2.0")));
+        var p = Assert.Single(Check());
+        Assert.Equal("lib 1.5.0 isn't the version another mod needs", p.Title);
+        Assert.StartsWith("user needs version 2.0 or newer.", p.Detail);
+        Assert.Null(p.Fix);
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", depends: D("lib", "something-odd")));
+        Assert.Empty(Check()); // never on a guess
+
+        // Mods that refuse each other: said once, and not when the version is another one or one of them is off.
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", breaks: D("lib", "<2.0")));
+        pc.Put("mods/lib.jar", Pc.ModJar("lib", "1.5.0", "*", breaks: D("user", "*")));
+        p = Assert.Single(Check());
+        Assert.Contains("can't be used together", p.Title);
+        Assert.Null(p.Fix);
+        pc.Put("mods/lib.jar", Pc.ModJar("lib", "2.1.0", "*"));
+        Assert.Empty(Check());
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", breaks: D("minecraft", ">=26.3")));
+        Assert.Contains("doesn't work with Minecraft 26.3", Assert.Single(Check()).Title);
+        File.Delete(Path.Combine(pc.Game.Mods, "user.jar"));
+
+        // An old Fabric API is replaced by the newest one for this Minecraft.
+        pc.Put("mods/fabric-api-0.169.4+26.3.jar", Pc.ModJar("fabric-api", "0.169.4+26.3", ">=26.3- <26.4-"));
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", depends: new() { ["fabric-api"] = ">=0.170.0", ["fabric-events-v0"] = "*" }));
+        p = Assert.Single(Check());
+        await p.Fix!(null, default);
+        Assert.Empty(Check());
+        Assert.Equal(["fabric-api-0.170.0+26.3.jar", "fine.jar", "lib.jar", "user.jar"], Files(pc.Game.Mods));
+        pc.Put("mods/user.jar", Pc.ModJar("user", "1", "*", depends: D("fabric-api", ">=0.999")));
+        var e = await Assert.ThrowsAsync<UserError>(() => Assert.Single(Check()).Fix!(null, default));
+        Assert.Contains("already have the newest Fabric API", e.Message);
+    }
+
+    [Fact]
     public void An_existing_setup_for_a_newer_Minecraft_is_not_called_broken()
     {
         using var pc = new Pc();

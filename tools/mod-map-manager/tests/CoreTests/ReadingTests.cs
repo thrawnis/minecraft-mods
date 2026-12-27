@@ -187,7 +187,7 @@ public class ReadingTests
         var json = "{\"id\":\"outer\",\"version\":\"1\",\"description\":\"two\nlines\",\"jars\":[{\"file\":\"META-INF/jars/i.jar\"}],\"depends\":{\"minecraft\":[\"26.1\",\"26.3\"]}}";
         var item = Scanner.ReadMod(pc.Put("mods/o.jar", Pc.Zip(("fabric.mod.json", Encoding.UTF8.GetBytes(json)), ("META-INF/jars/i.jar", inner))));
         Assert.Null(item.Error);
-        Assert.Contains("inner-lib", item.Provides);
+        Assert.Contains("inner-lib", item.Provides.Select(p => p.Id));
         Assert.True(Manager.FitsGame(item, "26.3"));
         Assert.False(Manager.FitsGame(item, "26.2"));
     }

@@ -189,6 +189,8 @@ public sealed partial class MainVm : ObservableObject
     [ObservableProperty] string? _message;
     [ObservableProperty] bool _messageIsError;
     [ObservableProperty] bool _canUndo;
+    [ObservableProperty] string? _playWarning;
+    public bool CanFixAndPlay => Problems.Any(p => p.HasFix);
     [ObservableProperty] string? _warning;
     [ObservableProperty] int _updates;
     [ObservableProperty] string _updateAllText = "";
@@ -319,11 +321,12 @@ public sealed partial class MainVm : ObservableObject
     {
         Fill(Problems, Folder is null ? [] : ProblemChecker.Check(_manager, Folder, Installed, Game, Catalog).Select(p => new ProblemVm(this, p)));
         (ModsHelp, ModsWarning) = AboutLastStart();
+        if (PlayWarning is not null) PlayWarning = WhatIsWrong();
         ShowCards();
         var updates = AllUpdates();
         Updates = updates.Count;
         UpdateAllText = $"Update all ({updates.Count})";
-        foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoBackups), nameof(HomeTab) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(CanFixAndPlay), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoBackups), nameof(HomeTab) }) OnPropertyChanged(n);
     }
 
     /// <summary>Did the mods load? Minecraft's own log of the last start tells.</summary>
@@ -556,27 +559,54 @@ public sealed partial class MainVm : ObservableObject
     }, keys: "backup:" + entry.Id);
 
     /// <summary>Opens the launcher that belongs to the chosen folder. In the queue too, so everything you asked for before it is ready first.</summary>
+    [RelayCommand] Task Play() => Play(false);
+    [RelayCommand] Task PlayAnyway() => Play(true);
+    [RelayCommand] void NotNow() => PlayWarning = null;
+
+    /// <summary>Fixes come first in the queue. If something is left after that, Play says so again.</summary>
     [RelayCommand]
-    Task Play()
+    Task FixAndPlay()
     {
+        _ = FixAll();
+        return Play(false);
+    }
+
+    /// <summary>What to know before playing. Null when all is well.</summary>
+    string? WhatIsWrong()
+    {
+        if (Problems.Count == 0) return null;
+        var more = Problems.Count - 3;
+        return $"Before you play, there {(Problems.Count == 1 ? "is 1 problem" : $"are {Problems.Count} problems")}: {string.Join("; ", Problems.Take(3).Select(p => p.Title))}{(more > 0 ? $"; and {more} more" : "")}. Mods may not work, or Minecraft may not start.";
+    }
+
+    Task Play(bool anyway)
+    {
+        PlayWarning = null;
         if (Folder is not { } folder) return Task.CompletedTask;
         var game = Game ?? "";
-        return Run("Opening Minecraft", (_, _) => Task.Run<string?>(() =>
+        return Run("Opening Minecraft", async (_, _) =>
         {
-            if (_s.Watcher.GameRunning(folder)) throw new UserError("Minecraft is already running.");
-            var (app, arguments, next) = folder switch
-            {
-                { LauncherRoot: not null } => ("Minecraft Launcher", null, Fabric.PickEntry(folder, game, _s.Watcher.LauncherRunning()) is { } entry
-                    ? $"Check that \"{entry}\" is chosen next to the Play button, then press Play." : "Press Play there."),
-                // Prism keeps the game in a folder inside the instance, and starts an instance by its folder's name.
-                { Launcher: LauncherKind.Prism } => ("Prism Launcher", (string?)$"--launch \"{Path.GetFileName(Path.GetDirectoryName(folder.Path))}\"", $"It starts \"{folder.Name}\"."),
-                { Launcher: LauncherKind.CurseForge } => ("CurseForge", null, $"Press Play on \"{folder.Name}\" there."),
-                { Launcher: LauncherKind.Modrinth } => ("Modrinth App", null, $"Press Play on \"{folder.Name}\" there."),
-                _ => throw new UserError("The app doesn't know which launcher this folder belongs to. Start Minecraft from that launcher."),
-            };
-            if (!_s.OpenApp(app, arguments)) throw new UserError($"{app} wasn't found in the Start menu. Open it yourself, or install it first.");
-            return $"{app} is opening. {next}";
-        }), refresh: false, keys: "play");
+            await Rescan(); // files may have been changed outside the app
+            if (!anyway && WhatIsWrong() is { } wrong) { Page = Page.Home; PlayWarning = wrong; return null; }
+            return await Task.Run(() => OpenLauncher(folder, game));
+        }, refresh: false, keys: "play");
+    }
+
+    string OpenLauncher(GameFolder folder, string game)
+    {
+        if (_s.Watcher.GameRunning(folder)) throw new UserError("Minecraft is already running.");
+        var (app, arguments, next) = folder switch
+        {
+            { LauncherRoot: not null } => ("Minecraft Launcher", null, Fabric.PickEntry(folder, game, _s.Watcher.LauncherRunning()) is { } entry
+                ? $"Check that \"{entry}\" is chosen next to the Play button, then press Play." : "Press Play there."),
+            // Prism keeps the game in a folder inside the instance, and starts an instance by its folder's name.
+            { Launcher: LauncherKind.Prism } => ("Prism Launcher", (string?)$"--launch \"{Path.GetFileName(Path.GetDirectoryName(folder.Path))}\"", $"It starts \"{folder.Name}\"."),
+            { Launcher: LauncherKind.CurseForge } => ("CurseForge", null, $"Press Play on \"{folder.Name}\" there."),
+            { Launcher: LauncherKind.Modrinth } => ("Modrinth App", null, $"Press Play on \"{folder.Name}\" there."),
+            _ => throw new UserError("The app doesn't know which launcher this folder belongs to. Start Minecraft from that launcher."),
+        };
+        if (!_s.OpenApp(app, arguments)) throw new UserError($"{app} wasn't found in the Start menu. Open it yourself, or install it first.");
+        return $"{app} is opening. {next}";
     }
 
     [RelayCommand]

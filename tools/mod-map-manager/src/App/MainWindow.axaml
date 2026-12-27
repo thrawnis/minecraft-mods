@@ -171,6 +171,15 @@
         </Grid>
       </Border>
 
+      <Border DockPanel.Dock="Bottom" Margin="20,8,20,12" Classes="warn" IsVisible="{Binding PlayWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Text="{Binding PlayWarning}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="main" Content="Fix and play" Command="{Binding FixAndPlayCommand}" IsVisible="{Binding CanFixAndPlay}" VerticalAlignment="Center" />
+          <Button Grid.Column="2" Content="Play anyway" Command="{Binding PlayAnywayCommand}" VerticalAlignment="Center" />
+          <Button Grid.Column="3" Content="Not now" Command="{Binding NotNowCommand}" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
       <StackPanel DockPanel.Dock="Top" Margin="20,12,20,0" Spacing="8">
         <Border Classes="say" IsVisible="{Binding AppUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
           <Grid ColumnDefinitions="*,Auto"><TextBlock Text="{Binding AppUpdate}" VerticalAlignment="Center" /><Button Grid.Column="1" Classes="main" Content="Update the app" Command="{Binding UpdateAppCommand}" IsEnabled="{Binding Idle}" /></Grid>

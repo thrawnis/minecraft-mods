@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.4.0 |
+| **App version** | 1.5.0 |
 
 ## Dependencies
 
@@ -22,7 +22,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.4.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.5.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
@@ -53,6 +53,8 @@ At the top right, choose which Minecraft to manage and which **Version** you pla
 
 **Play** opens your launcher once everything in the queue is done. With the Minecraft Launcher, check that the Fabric entry is chosen and press Play there: only the launcher can sign you in. Prism Launcher starts the chosen instance straight away. CurseForge and Modrinth App open, and you press Play there.
 
+If something is wrong that could keep your mods or Minecraft from working, **Play** says so first. Choose **Fix and play**, **Play anyway** or **Not now**.
+
 **To try it:** install any mod, press **Play** at the top right, choose the **Fabric** entry in the Minecraft Launcher, and press Play there.
 
 ![With the On this PC filter](docs/on-this-pc.png)
@@ -74,7 +76,7 @@ The **On this PC** filter says above your mods whether they were loaded the last
 - **Every download is checked** against the checksum GitHub or Fabric publishes before it's used.
 - **It won't change anything while Minecraft is running.**
 - **Fabric and Fabric API** are set up when a mod needs them, and your launcher's own entries stay as they were.
-- **Problems it finds:** a mod for another Minecraft version, the same mod twice, a missing Fabric API or other mod, a mod for another loader, a damaged file, and Fabric not being set up.
+- **Problems it finds:** a mod for another Minecraft version, the same mod twice, a missing Fabric API or other mod, one that's there but not in the version another mod needs, two mods that can't be used together, a mod for another loader, a damaged file, and Fabric not being set up.
 - **Mods from elsewhere** can be turned off, backed up and removed, but not updated.
 
 ### Turning it off or removing it
@@ -111,6 +113,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.5.0** — **Play** warns when there are problems. Finds mods that need another version of a mod, and mods that can't be used together.
 - **1.4.0** — One page for everything, with an **On this PC** filter, instead of separate Get and On this PC pages.
 - **1.3.0** — **On this PC** says whether your mods were loaded the last time you played, and if not, why. Links on **On this PC** to the mods, resource packs and worlds folders. Results appear at the bottom, so the cards stay where they are.
 - **1.2.0** — A colour for each kind: mods green, resource packs purple, maps blue. Explains how mods work, and tells you when Minecraft was last started without Fabric.

@@ -58,10 +58,11 @@ public static partial class Scanner
             using var doc = JsonDocument.Parse(Lenient(ReadText(fabric)), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var root = doc.RootElement;
             var id = Str(root, "id");
-            var provides = new List<string>();
-            if (id is not null) provides.Add(id);
+            var own = Str(root, "version") ?? "";
+            var provides = new List<ProvidedMod>();
+            if (id is not null) provides.Add(new(id, own));
             if (root.TryGetProperty("provides", out var pr) && pr.ValueKind == JsonValueKind.Array)
-                provides.AddRange(pr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!));
+                provides.AddRange(pr.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => new ProvidedMod(x.GetString()!, own)));
             if (depth < 4 && root.TryGetProperty("jars", out var jars) && jars.ValueKind == JsonValueKind.Array)
                 foreach (var j in jars.EnumerateArray())
                     if (Str(j, "file") is { } nested && zip.GetEntry(nested) is { Length: < 128 << 20 } entry)
@@ -72,16 +73,14 @@ public static partial class Scanner
                         try { provides.AddRange(ReadJar(ms, new InstalledItem(Kind.Mod, "", "", "", true), depth + 1).Provides); }
                         catch (Exception e) when (e is InvalidDataException or JsonException) { }
                     }
-            var depends = new List<ModDependency>();
-            if (root.TryGetProperty("depends", out var deps) && deps.ValueKind == JsonValueKind.Object)
-                foreach (var d in deps.EnumerateObject())
-                    depends.Add(new ModDependency(d.Name, d.Value.ValueKind switch
-                    {
-                        JsonValueKind.String => [d.Value.GetString()!],
-                        JsonValueKind.Array => d.Value.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(),
-                        _ => [],
-                    }));
-            return item with { Loader = "fabric", ModId = id, Name = Str(root, "name") ?? id ?? item.Name, Version = Str(root, "version") ?? "", Depends = depends, Provides = provides.Distinct().ToList() };
+            List<ModDependency> Rules(string key) => !root.TryGetProperty(key, out var o) || o.ValueKind != JsonValueKind.Object ? [] :
+                o.EnumerateObject().Select(d => new ModDependency(d.Name, d.Value.ValueKind switch
+                {
+                    JsonValueKind.String => [d.Value.GetString()!],
+                    JsonValueKind.Array => d.Value.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(),
+                    _ => [],
+                })).ToList();
+            return item with { Loader = "fabric", ModId = id, Name = Str(root, "name") ?? id ?? item.Name, Version = own, Depends = Rules("depends"), Breaks = Rules("breaks"), Provides = provides.Distinct().ToList() };
         }
         if (zip.GetEntry("quilt.mod.json") is not null) return item with { Loader = "quilt" };
         foreach (var (entry, loader) in new[] { ("META-INF/neoforge.mods.toml", "neoforge"), ("META-INF/mods.toml", "forge") })

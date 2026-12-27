@@ -433,6 +433,40 @@ public class UiTests
     });
 
     [Fact]
+    public Task Play_warns_about_problems() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        pc.Put("mods/broken.jar", [1, 2, 3]);
+        var opened = new List<string>();
+        var d = await SignedIn(For(pc, opened));
+        opened.Clear();
+        await d.Click("Backups");
+        await d.Click("Play");
+        Assert.Empty(opened);
+        Assert.True(d.Sees("Before you play, there is 1 problem: broken.jar can't be used."));
+        Assert.True(d.Sees("Problems")); // back on the page that lists them
+        d.Shot("play-warning");
+        await d.Click("Not now");
+        Assert.False(d.Sees("Before you play"));
+        await d.Click("Play");
+        await d.Click("Play anyway");
+        Assert.Equal(["Minecraft Launcher"], opened);
+        Assert.False(d.Sees("Before you play"));
+        await d.Click("Play");
+        await d.Click("Fix and play");
+        Assert.Equal(["Minecraft Launcher", "Minecraft Launcher"], opened);
+        Assert.Equal("", Mods(pc));
+
+        // Something no button can fix: it says so again instead of starting. A file added outside the app is noticed.
+        pc.Put("mods/needy.jar", Pc.ModJar("needy", "1.0", "*", "other-mod"));
+        await d.Click("Play");
+        Assert.True(d.Sees("\"other-mod\" is missing"));
+        Assert.Equal(2, opened.Count);
+        d.Window.Close();
+    });
+
+    [Fact]
     public Task Play_opens_the_right_launcher() => Run(async () =>
     {
         using var pc = new Pc();
