@@ -15,6 +15,9 @@ public sealed partial class CardVm : ObservableObject
     public string Name => Project.Name;
     public string Description => Project.Description;
     public Kind Kind => Project.Kind;
+    public bool IsMod => Kind == Kind.Mod;
+    public bool IsPack => Kind == Kind.ResourcePack;
+    public bool IsMap => Kind == Kind.World;
     public string Key => "project:" + Project.Id;
     public List<Choice> Variants { get; }
     public bool HasVariants => Variants.Count > 1;
@@ -79,6 +82,9 @@ public sealed partial class ItemVm(MainVm main, InstalledItem item) : Observable
     public string Name => item.Name;
     public Kind Kind => item.Kind;
     public bool IsWorld => item.Kind == Kind.World;
+    public bool IsMod => item.Kind == Kind.Mod;
+    public bool IsPack => item.Kind == Kind.ResourcePack;
+    public bool IsMap => IsWorld;
     public bool HasSwitch => item.Kind != Kind.World && item.Error is null;
     public bool IsMine => item.ProjectId is not null;
     public string Key => MainVm.KeyOf(item);
@@ -181,7 +187,11 @@ public sealed partial class MainVm : ObservableObject
     bool NothingMatches(ObservableCollection<CardVm> cards) => cards.Count == 0 && !NoCards && Catalog is not null;
     public bool NoFolder => Folder is null;
     public bool HasFolder => Folder is not null;
-    public bool NoProblems => Problems.Count == 0 && HasFolder;
+    public bool NoProblems => Problems.Count == 0 && HasFolder && ModsWarning is null;
+    /// <summary>Why mods may not show up in the game: which entry the launcher last started.</summary>
+    [ObservableProperty] string? _modsWarning;
+    public bool ShowModsHelp => Mods.Any(m => m.Enabled && m.Item.Loader is "fabric") && ModsWarning is null;
+    public string ModsHelp => "Mods work in every world and map, whenever Minecraft is started with Fabric. The title screen then says (Modded) at the bottom left.";
     public bool NoMods => Mods.Count == 0;
     public bool NoPacks => Packs.Count == 0;
     public bool NoWorlds => Worlds.Count == 0;
@@ -288,11 +298,22 @@ public sealed partial class MainVm : ObservableObject
     void ShowForGame()
     {
         Fill(Problems, Folder is null ? [] : ProblemChecker.Check(_manager, Folder, Installed, Game, Catalog).Select(p => new ProblemVm(this, p)));
+        ModsWarning = WarnAboutLastStart();
         ShowCards();
         var updates = AllUpdates();
         Updates = updates.Count;
         UpdateAllText = $"Update all ({updates.Count})";
-        foreach (var n in new[] { nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
+    }
+
+    string? WarnAboutLastStart()
+    {
+        if (Folder is null || Game is null || !Mods.Any(m => m.Enabled && m.Item.Loader is "fabric")) return null;
+        if (LastStart.Read(Folder) is not { } last || last.BeforeModsChanged(Folder)) return null;
+        var how = Folder.LauncherRoot is null ? $"Use a Fabric profile for Minecraft {Game} in your launcher."
+            : $"In the Minecraft Launcher, open the list next to the Play button and choose the entry that starts with \"Fabric\" and has {Game}.";
+        if (last.Loader is null) return $"Your mods weren't loaded the last time you played ({last.When.LocalDateTime:g}): Minecraft was started without Fabric. {how}";
+        return last.Game != Game ? $"The last time you played, it was Minecraft {last.Game}, but {Game} is chosen at the top. {how} Or choose {last.Game} at the top." : null;
     }
 
     void ShowCards()

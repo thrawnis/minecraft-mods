@@ -145,6 +145,24 @@ public class ReadingTests
     }
 
     [Fact]
+    public void The_last_start_is_read_from_the_log()
+    {
+        using var pc = new Pc();
+        Assert.Null(LastStart.Read(pc.Game));
+        LastStart? With(string log) { pc.Put("logs/latest.log", System.Text.Encoding.UTF8.GetBytes(log)); return LastStart.Read(pc.Game); }
+        Assert.Equal(("Fabric", "26.4.1"), With("[03:12:14] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 26.4.1 with Fabric Loader 0.20.1\n[x] Setting user: A\n") is { } a ? (a.Loader, a.Game) : default);
+        Assert.Null(With("[03:12:14] [Render thread/INFO]: Setting user: A\n")!.Loader);
+        Assert.Null(With("[03:12:14] [main/INFO]: Starting\n")); // too early to tell
+        Assert.Null(With("ModLauncher running\nSetting user: A\n"));
+        Directory.CreateDirectory(pc.Game.Mods);
+        var start = With("Setting user: A\n")!;
+        Directory.SetLastWriteTimeUtc(pc.Game.Mods, start.When.UtcDateTime.AddMinutes(-1));
+        Assert.False(start.BeforeModsChanged(pc.Game));
+        Directory.SetLastWriteTimeUtc(pc.Game.Mods, start.When.UtcDateTime.AddMinutes(1));
+        Assert.True(start.BeforeModsChanged(pc.Game));
+    }
+
+    [Fact]
     public void The_launchers_Fabric_entry_is_picked()
     {
         using var pc = new Pc();

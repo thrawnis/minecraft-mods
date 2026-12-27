@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.1.1 |
+| **App version** | 1.2.0 |
 
 ## Dependencies
 
@@ -22,14 +22,14 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.1.1.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.2.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
 
 ## Usage
 
-Mods and resource packs are on the left, maps and worlds on the right.
+Mods (green) and resource packs (purple) are on the left, maps and worlds (blue) on the right.
 
 | Page | What it does |
 |---|---|
@@ -49,6 +49,16 @@ At the top right, choose which Minecraft to manage and which **Version** you pla
 **To try it:** install any mod, press **Play** at the top right, choose the **Fabric** entry in the Minecraft Launcher, and press Play there.
 
 ![The On this PC page](docs/on-this-pc.png)
+
+### If you don't see your mods in the game
+
+Mods aren't part of a map. They're installed once and work in **every** world and map, but only when Minecraft is started **with Fabric**, in the version the mods were installed for. Resource packs don't need Fabric.
+
+1. In the Minecraft Launcher, open the list next to the **Play** button and choose **Fabric 26.x** (the version chosen at the top of this app). Entries such as "Latest release" play without mods.
+2. Press Play. The title screen says **(Modded)** at the bottom left when it worked.
+3. Fabric has no list of mods inside the game, so look for what the mod does. **How to use it** in this app shows its keys.
+
+**On this PC** tells you when Minecraft was last started without Fabric.
 
 ### What it takes care of
 
@@ -94,6 +104,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.2.0** — A colour for each kind: mods green, resource packs purple, maps blue. Explains how mods work, and tells you when Minecraft was last started without Fabric.
 - **1.1.1** — The GitHub username is built in, so there is nothing to type at the first start.
 - **1.1.0** — Two columns: mods on the left, maps and worlds on the right. Clicks line up while something is running. A **Play** button opens your launcher.
 - **1.0.1** — Understands mods that have one file for every Minecraft 26.x.

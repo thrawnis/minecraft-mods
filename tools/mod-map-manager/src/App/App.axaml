@@ -4,6 +4,12 @@
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="ModSoft">#E3F1E9</SolidColorBrush>
+          <SolidColorBrush x:Key="ModInk">#1F7A4D</SolidColorBrush>
+          <SolidColorBrush x:Key="PackSoft">#EFE6FA</SolidColorBrush>
+          <SolidColorBrush x:Key="PackInk">#7440B5</SolidColorBrush>
+          <SolidColorBrush x:Key="MapSoft">#E1ECFB</SolidColorBrush>
+          <SolidColorBrush x:Key="MapInk">#1D62B3</SolidColorBrush>
           <SolidColorBrush x:Key="Bg">#F3F5F3</SolidColorBrush>
           <SolidColorBrush x:Key="Card">#FFFFFF</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#DDE2DE</SolidColorBrush>
@@ -20,6 +26,12 @@
           <SolidColorBrush x:Key="BadInk">#9B2318</SolidColorBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="ModSoft">#20382B</SolidColorBrush>
+          <SolidColorBrush x:Key="ModInk">#5CC792</SolidColorBrush>
+          <SolidColorBrush x:Key="PackSoft">#33274A</SolidColorBrush>
+          <SolidColorBrush x:Key="PackInk">#BE9BF0</SolidColorBrush>
+          <SolidColorBrush x:Key="MapSoft">#1D3148</SolidColorBrush>
+          <SolidColorBrush x:Key="MapInk">#7DB4F5</SolidColorBrush>
           <SolidColorBrush x:Key="Bg">#151917</SolidColorBrush>
           <SolidColorBrush x:Key="Card">#1F2522</SolidColorBrush>
           <SolidColorBrush x:Key="Line">#333B36</SolidColorBrush>

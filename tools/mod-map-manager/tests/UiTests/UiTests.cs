@@ -375,6 +375,35 @@ public class UiTests
     });
 
     [Fact]
+    public Task It_says_when_mods_were_not_loaded() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        var d = await SignedIn(For(pc));
+        await d.Click("Install", "Forever Flying");
+        await d.Click("On this PC");
+        Assert.True(d.Sees("Mods work in every world and map"));
+        async Task Played(string log)
+        {
+            pc.Put("logs/latest.log", System.Text.Encoding.UTF8.GetBytes(log));
+            File.SetLastWriteTimeUtc(Path.Combine(pc.Game.Path, "logs", "latest.log"), DateTime.UtcNow.AddMinutes(1));
+            await d.Click("Get");
+            await d.Click("Check again");
+            await d.Click("On this PC");
+        }
+        await Played("Setting user: A\n");
+        Assert.True(d.Sees("Minecraft was started without Fabric"));
+        Assert.False(d.Sees("No problems found."));
+        d.Shot("not-loaded");
+        await Played("Loading Minecraft 26.1 with Fabric Loader 0.20.1\nSetting user: A\n");
+        Assert.True(d.Sees("it was Minecraft 26.1, but 26.3 is chosen"));
+        await Played("Loading Minecraft 26.3 with Fabric Loader 0.20.1\nSetting user: A\n");
+        Assert.Null(d.Vm.ModsWarning);
+        Assert.True(d.Sees("Mods work in every world and map"));
+        d.Window.Close();
+    });
+
+    [Fact]
     public Task Play_opens_the_right_launcher() => Run(async () =>
     {
         using var pc = new Pc();

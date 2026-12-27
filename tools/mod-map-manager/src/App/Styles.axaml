@@ -18,6 +18,23 @@
   <Style Selector="Border.tag"><Setter Property="Background" Value="{DynamicResource Soft}" /><Setter Property="CornerRadius" Value="5" /><Setter Property="Padding" Value="7,2" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
   <Style Selector="Border.tag TextBlock"><Setter Property="Foreground" Value="{DynamicResource SoftInk}" /><Setter Property="FontSize" Value="12" /></Style>
 
+  <!-- One colour for each kind: mods green, resource packs purple, maps blue -->
+  <Style Selector="Border.edge"><Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="5,0,0,0" /></Style>
+  <Style Selector="Border.edge > Border.card"><Setter Property="CornerRadius" Value="5,9,9,5" /></Style>
+  <Style Selector="Border.tile"><Setter Property="CornerRadius" Value="9" /><Setter Property="VerticalAlignment" Value="Top" /></Style>
+  <Style Selector="Border.edge.mod"><Setter Property="Background" Value="{DynamicResource ModInk}" /></Style>
+  <Style Selector="Border.tile.mod"><Setter Property="Background" Value="{DynamicResource ModSoft}" /></Style>
+  <Style Selector="Border.tile.mod PathIcon"><Setter Property="Foreground" Value="{DynamicResource ModInk}" /></Style>
+  <Style Selector="TextBlock.h2.mod"><Setter Property="Foreground" Value="{DynamicResource ModInk}" /></Style>
+  <Style Selector="Border.edge.pack"><Setter Property="Background" Value="{DynamicResource PackInk}" /></Style>
+  <Style Selector="Border.tile.pack"><Setter Property="Background" Value="{DynamicResource PackSoft}" /></Style>
+  <Style Selector="Border.tile.pack PathIcon"><Setter Property="Foreground" Value="{DynamicResource PackInk}" /></Style>
+  <Style Selector="TextBlock.h2.pack"><Setter Property="Foreground" Value="{DynamicResource PackInk}" /></Style>
+  <Style Selector="Border.edge.map"><Setter Property="Background" Value="{DynamicResource MapInk}" /></Style>
+  <Style Selector="Border.tile.map"><Setter Property="Background" Value="{DynamicResource MapSoft}" /></Style>
+  <Style Selector="Border.tile.map PathIcon"><Setter Property="Foreground" Value="{DynamicResource MapInk}" /></Style>
+  <Style Selector="TextBlock.h2.map"><Setter Property="Foreground" Value="{DynamicResource MapInk}" /></Style>
+
   <Style Selector="Button">
     <Setter Property="CornerRadius" Value="7" /><Setter Property="Padding" Value="14,7" /><Setter Property="FontSize" Value="14" />
     <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" /><Setter Property="BorderThickness" Value="1" />

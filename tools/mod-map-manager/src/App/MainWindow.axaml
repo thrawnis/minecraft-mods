@@ -7,10 +7,11 @@
 
   <Window.DataTemplates>
     <DataTemplate x:DataType="a:CardVm">
-      <Border Classes="card" Margin="0,0,0,10">
+      <Border Classes="edge" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Margin="0,0,0,10">
+      <Border Classes="card">
         <Grid ColumnDefinitions="40,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8">
-          <Border Width="40" Height="40" CornerRadius="9" Background="{DynamicResource Soft}" VerticalAlignment="Top">
-            <PathIcon Data="{Binding Kind, Converter={x:Static a:Convert.Icon}}" Width="22" Height="22" Foreground="{DynamicResource SoftInk}" />
+          <Border Classes="tile" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Width="40" Height="40">
+            <PathIcon Data="{Binding Kind, Converter={x:Static a:Convert.Icon}}" Width="22" Height="22" />
           </Border>
           <StackPanel Grid.Column="1" Spacing="4">
             <TextBlock Classes="name" Text="{Binding Name}" />
@@ -25,10 +26,12 @@
           </DockPanel>
         </Grid>
       </Border>
+      </Border>
     </DataTemplate>
 
     <DataTemplate x:DataType="a:ItemVm">
-      <Border Classes="card" Margin="0,0,0,8" Padding="16,10">
+      <Border Classes="edge" Classes.mod="{Binding IsMod}" Classes.pack="{Binding IsPack}" Classes.map="{Binding IsMap}" Margin="0,0,0,8">
+      <Border Classes="card" Padding="16,10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
           <StackPanel Spacing="3" VerticalAlignment="Center">
             <WrapPanel>
@@ -43,6 +46,7 @@
             <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Moves it to Backups, so you can bring it back" />
           </StackPanel>
         </Grid>
+      </Border>
       </Border>
     </DataTemplate>
 
@@ -162,12 +166,12 @@
               <TextBlock Classes="muted" Text="{Binding NoCardsText}" IsVisible="{Binding NoCards}" Margin="0,16,0,0" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding !NoCards}">
                 <StackPanel>
-                  <TextBlock Classes="h2" Text="Mods" />
+                  <TextBlock Classes="h2 mod" Text="Mods" />
                   <TextBlock Classes="muted" Text="No mods here." IsVisible="{Binding NoModCards}" /><ItemsControl ItemsSource="{Binding ModCards}" />
-                  <TextBlock Classes="h2" Text="Resource packs" IsVisible="{Binding HasPackCards}" /><ItemsControl ItemsSource="{Binding PackCards}" />
+                  <TextBlock Classes="h2 pack" Text="Resource packs" IsVisible="{Binding HasPackCards}" /><ItemsControl ItemsSource="{Binding PackCards}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1">
-                  <TextBlock Classes="h2" Text="Maps &amp; worlds" />
+                  <TextBlock Classes="h2 map" Text="Maps &amp; worlds" />
                   <TextBlock Classes="muted" Text="No worlds here." IsVisible="{Binding NoWorldCards}" /><ItemsControl ItemsSource="{Binding WorldCards}" />
                 </StackPanel>
               </Grid>
@@ -186,13 +190,15 @@
             </StackPanel>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
               <StackPanel>
-                <TextBlock Classes="h2" Text="Mods" />
+                <TextBlock Classes="h2 mod" Text="Mods" />
+                <Border Classes="warn" IsVisible="{Binding ModsWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,10"><TextBlock Text="{Binding ModsWarning}" TextWrapping="Wrap" /></Border>
+                <TextBlock Classes="muted" Text="{Binding ModsHelp}" IsVisible="{Binding ShowModsHelp}" TextWrapping="Wrap" Margin="0,0,0,10" />
                 <TextBlock Classes="muted" Text="No mods installed." IsVisible="{Binding NoMods}" /><ItemsControl ItemsSource="{Binding Mods}" />
-                <TextBlock Classes="h2" Text="Resource packs" />
+                <TextBlock Classes="h2 pack" Text="Resource packs" />
                 <TextBlock Classes="muted" Text="No resource packs installed." IsVisible="{Binding NoPacks}" /><ItemsControl ItemsSource="{Binding Packs}" />
               </StackPanel>
               <StackPanel Grid.Column="1">
-                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2" Text="Maps &amp; worlds" /><Button Grid.Column="1" Classes="link" Content="Open Minecraft folder" Command="{Binding OpenGameFolderCommand}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="h2 map" Text="Maps &amp; worlds" /><Button Grid.Column="1" Classes="link" Content="Open Minecraft folder" Command="{Binding OpenGameFolderCommand}" IsVisible="{Binding HasFolder}" VerticalAlignment="Bottom" /></Grid>
                 <TextBlock Classes="muted" Text="No worlds yet." IsVisible="{Binding NoWorlds}" /><ItemsControl ItemsSource="{Binding Worlds}" />
               </StackPanel>
             </Grid>
