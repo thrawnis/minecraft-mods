@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.2.0 |
+| **App version** | 1.3.0 |
 
 ## Dependencies
 
@@ -22,7 +22,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.2.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.3.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
@@ -34,7 +34,7 @@ Mods (green) and resource packs (purple) are on the left, maps and worlds (blue)
 | Page | What it does |
 |---|---|
 | **Get** | Everything on your GitHub, with one button each: **Install**, **Update** or **Installed**. **Update all** does every mod and resource pack at once. |
-| **On this PC** | Everything installed, including things from elsewhere. Turn mods and packs on or off, back up worlds, or remove things. Problems are listed at the top with a **Fix** button. |
+| **On this PC** | Everything installed, including things from elsewhere. Turn mods and packs on or off, back up worlds, or remove things. Links open the mods, resource packs and worlds folders. Problems are listed at the top with a **Fix** button. |
 | **Backups** | Every change, with **Undo** or **Restore**. |
 | **Settings** | Notifications and Minecraft folders. |
 
@@ -58,7 +58,7 @@ Mods aren't part of a map. They're installed once and work in **every** world an
 2. Press Play. The title screen says **(Modded)** at the bottom left when it worked.
 3. Fabric has no list of mods inside the game, so look for what the mod does. **How to use it** in this app shows its keys.
 
-**On this PC** tells you when Minecraft was last started without Fabric.
+**On this PC** says above your mods whether they were loaded the last time you played, and if not, why. It reads that from Minecraft's own log.
 
 ### What it takes care of
 
@@ -104,6 +104,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.3.0** — **On this PC** says whether your mods were loaded the last time you played, and if not, why. Links on **On this PC** to the mods, resource packs and worlds folders. Results appear at the bottom, so the cards stay where they are.
 - **1.2.0** — A colour for each kind: mods green, resource packs purple, maps blue. Explains how mods work, and tells you when Minecraft was last started without Fabric.
 - **1.1.1** — The GitHub username is built in, so there is nothing to type at the first start.
 - **1.1.0** — Two columns: mods on the left, maps and worlds on the right. Clicks line up while something is running. A **Play** button opens your launcher.

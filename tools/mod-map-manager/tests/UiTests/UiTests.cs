@@ -83,7 +83,20 @@ public class UiTests
             c.BringIntoView();
             Dispatcher.UIThread.RunJobs();
             w.UpdateLayout();
-            var at = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), w)!.Value;
+            // A click goes to what has been drawn, so look first, like a person does.
+            Point at = default;
+            object? under = null;
+            for (var i = 0; i < 400; i++)
+            {
+                at = c.TranslatePoint(new Point(c.Bounds.Width / 2, c.Bounds.Height / 2), w)!.Value;
+                under = w.InputHitTest(at);
+                if (under is Visual v && (v == c || c.IsVisualAncestorOf(v))) break;
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Thread.Sleep(5);
+                Dispatcher.UIThread.RunJobs();
+                w.UpdateLayout();
+            }
+            Assert.True(under is Visual u && (u == c || c.IsVisualAncestorOf(u)), $"{c} at {at} is behind {under}");
             w.MouseMove(at);
             w.MouseDown(at, MouseButton.Left);
             w.MouseUp(at, MouseButton.Left);
@@ -111,6 +124,7 @@ public class UiTests
     static async Task<Driver> Open(Services s)
     {
         var d = new Driver(new MainWindow(s));
+        ToolTip.SetServiceEnabled(d.Window, false); // the pretend screen draws them on a layer that catches clicks; Windows gives them their own window
         d.Window.Show();
         await d.Idle();
         return d;
@@ -175,6 +189,10 @@ public class UiTests
 
         await d.Click("On this PC");
         Assert.True(d.Sees("No problems found."));
+        await d.Click("Open mods folder");
+        await d.Click("Open resource packs folder");
+        await d.Click("Open worlds folder");
+        Assert.Equal([pc.Game.Mods, pc.Game.ResourcePacks, pc.Game.Saves], opened[^3..]);
         await d.Click("Remove", "Forever Flying");
         Assert.DoesNotContain("forever-flying", Mods(pc));
         await d.Click("Undo");
@@ -324,6 +342,10 @@ public class UiTests
         Assert.Single(Directory.GetDirectories(pc.Game.Saves));
         foreach (var name in new[] { "Maze", "Forever Flying", "Low Fire" }) Assert.Contains($"Installed {name} 1.0.0", d.Vm.Message); // every result stays readable
         Assert.False(d.Vm.MessageIsError);
+        double Top(string name) => d.Window.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == name && t.Classes.Contains("name")).TranslatePoint(default, d.Window)!.Value.Y;
+        var top = Top("Maze");
+        d.Press("OK");
+        Assert.Equal(top, Top("Maze")); // messages don't move the cards
 
         // Cancelling the running one goes on with the next; a failure doesn't stop the rest.
         Publish(pc, "1.1.0");
@@ -382,7 +404,7 @@ public class UiTests
         var d = await SignedIn(For(pc));
         await d.Click("Install", "Forever Flying");
         await d.Click("On this PC");
-        Assert.True(d.Sees("Mods work in every world and map"));
+        Assert.True(d.Sees("hasn't been started from this folder"));
         async Task Played(string log)
         {
             pc.Put("logs/latest.log", System.Text.Encoding.UTF8.GetBytes(log));
@@ -396,10 +418,12 @@ public class UiTests
         Assert.False(d.Sees("No problems found."));
         d.Shot("not-loaded");
         await Played("Loading Minecraft 26.1 with Fabric Loader 0.20.1\nSetting user: A\n");
-        Assert.True(d.Sees("it was Minecraft 26.1, but 26.3 is chosen"));
-        await Played("Loading Minecraft 26.3 with Fabric Loader 0.20.1\nSetting user: A\n");
+        Assert.True(d.Sees("Minecraft 26.1 was started the last time") && d.Sees("but 26.3 is chosen"));
+        await Played("Loading Minecraft 26.3 with Fabric Loader 0.20.1\r\nLoading 3 mods:\r\n\t- fabric-api 0.170.0\r\n\t- java 25\r\nSetting user: A\r\n");
+        Assert.True(d.Sees("Forever Flying. Start Minecraft again."));
+        await Played("Loading Minecraft 26.3 with Fabric Loader 0.20.1\nLoading 3 mods:\n\t- fabric-api 0.170.0\n\t- foreverflying 1.0.0\nSetting user: A\n");
         Assert.Null(d.Vm.ModsWarning);
-        Assert.True(d.Sees("Mods work in every world and map"));
+        Assert.True(d.Sees("All your mods were loaded"));
         d.Window.Close();
     });
 

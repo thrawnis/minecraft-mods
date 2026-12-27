@@ -191,7 +191,7 @@ public sealed partial class MainVm : ObservableObject
     /// <summary>Why mods may not show up in the game: which entry the launcher last started.</summary>
     [ObservableProperty] string? _modsWarning;
     public bool ShowModsHelp => Mods.Any(m => m.Enabled && m.Item.Loader is "fabric") && ModsWarning is null;
-    public string ModsHelp => "Mods work in every world and map, whenever Minecraft is started with Fabric. The title screen then says (Modded) at the bottom left.";
+    [ObservableProperty] string _modsHelp = "";
     public bool NoMods => Mods.Count == 0;
     public bool NoPacks => Packs.Count == 0;
     public bool NoWorlds => Worlds.Count == 0;
@@ -298,7 +298,7 @@ public sealed partial class MainVm : ObservableObject
     void ShowForGame()
     {
         Fill(Problems, Folder is null ? [] : ProblemChecker.Check(_manager, Folder, Installed, Game, Catalog).Select(p => new ProblemVm(this, p)));
-        ModsWarning = WarnAboutLastStart();
+        (ModsHelp, ModsWarning) = AboutLastStart();
         ShowCards();
         var updates = AllUpdates();
         Updates = updates.Count;
@@ -306,14 +306,22 @@ public sealed partial class MainVm : ObservableObject
         foreach (var n in new[] { nameof(ShowModsHelp), nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
     }
 
-    string? WarnAboutLastStart()
+    /// <summary>Did the mods load? Minecraft's own log of the last start tells.</summary>
+    (string Help, string? Warning) AboutLastStart()
     {
-        if (Folder is null || Game is null || !Mods.Any(m => m.Enabled && m.Item.Loader is "fabric")) return null;
-        if (LastStart.Read(Folder) is not { } last || last.BeforeModsChanged(Folder)) return null;
+        var mods = Mods.Where(m => m.Enabled && m.Item.Loader is "fabric").Select(m => m.Item).ToList();
+        if (Folder is null || Game is null || mods.Count == 0) return ("", null);
+        const string everywhere = "Mods work in every world and map, whenever Minecraft is started with Fabric.";
+        if (LastStart.Read(Folder) is not { } last || last.BeforeModsChanged(Folder))
+            return ($"{everywhere} Minecraft hasn't been started from this folder since your mods changed. If you did play since then, your launcher uses another folder: choose that one at the top right.", null);
+        var when = $"the last time you played ({last.When.LocalDateTime:g})";
         var how = Folder.LauncherRoot is null ? $"Use a Fabric profile for Minecraft {Game} in your launcher."
             : $"In the Minecraft Launcher, open the list next to the Play button and choose the entry that starts with \"Fabric\" and has {Game}.";
-        if (last.Loader is null) return $"Your mods weren't loaded the last time you played ({last.When.LocalDateTime:g}): Minecraft was started without Fabric. {how}";
-        return last.Game != Game ? $"The last time you played, it was Minecraft {last.Game}, but {Game} is chosen at the top. {how} Or choose {last.Game} at the top." : null;
+        if (last.Loader is null) return ("", $"Your mods weren't loaded {when}: Minecraft was started without Fabric. {how}");
+        if (last.Game != Game) return ("", $"Minecraft {last.Game} was started {when}, but {Game} is chosen at the top. {how} Or choose {last.Game} at the top.");
+        var missing = mods.Where(m => m.ModId is not null && last.Mods.Count > 0 && !last.Mods.Contains(m.ModId)).Select(m => m.Name).ToList();
+        if (missing.Count > 0) return ("", $"Not loaded {when}: {string.Join(", ", missing)}. Start Minecraft again. If it stays like this, remove and install {(missing.Count == 1 ? "it" : "them")} again.");
+        return ($"All your mods were loaded {when}. They work in every world and map.", null);
     }
 
     void ShowCards()
@@ -383,6 +391,13 @@ public sealed partial class MainVm : ObservableObject
 
     [RelayCommand] void Go(Page page) => Page = page;
     public void Open(string target) => Quietly(() => _s.Open(target));
+    [RelayCommand]
+    void OpenKindFolder(Kind kind)
+    {
+        if (Folder is null) return;
+        var path = kind switch { Kind.Mod => Folder.Mods, Kind.ResourcePack => Folder.ResourcePacks, _ => Folder.Saves };
+        Quietly(() => { Directory.CreateDirectory(path); _s.Open(path); }); // Minecraft only makes these when it needs them
+    }
     [RelayCommand] void OpenGameFolder() { if (Folder is not null) Open(Folder.Path); }
     [RelayCommand] void OpenBackupFolder() { Directory.CreateDirectory(_manager.Backups.Root); Open(_manager.Backups.Root); }
 
