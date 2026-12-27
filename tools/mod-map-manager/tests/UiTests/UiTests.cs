@@ -53,12 +53,32 @@ public class UiTests
 
         public async Task Click(string text, string? near = null)
         {
-            var b = Button(text, near);
-            Assert.True(b.IsEffectivelyEnabled, $"\"{text}\" is disabled");
-            await Click(b);
+            Press(text, near);
+            await Idle();
         }
 
         public async Task Click(Control c)
+        {
+            Press(c);
+            await Idle();
+        }
+
+        /// <summary>Clicks without waiting until it's done.</summary>
+        public void Press(string text, string? near = null)
+        {
+            var b = Button(text, near);
+            Assert.True(b.IsEffectivelyEnabled, $"\"{text}\" is disabled");
+            Press(b);
+        }
+
+        public async Task Until(Func<bool> what)
+        {
+            for (var i = 0; i < 4000 && !what(); i++) { await Task.Delay(5); Dispatcher.UIThread.RunJobs(); }
+            Assert.True(what(), "waited too long. On screen: " + string.Join(" | ", Texts()));
+            w.UpdateLayout();
+        }
+
+        public void Press(Control c)
         {
             c.BringIntoView();
             Dispatcher.UIThread.RunJobs();
@@ -68,7 +88,7 @@ public class UiTests
             w.MouseDown(at, MouseButton.Left);
             w.MouseUp(at, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-            await Idle();
+            w.UpdateLayout();
         }
 
         public void Shot(string name)
@@ -80,10 +100,10 @@ public class UiTests
         }
     }
 
-    static Services For(Pc pc, List<string>? opened = null, HttpClient? http = null, IGameWatcher? watcher = null) => new()
+    static Services For(Pc pc, List<string>? opened = null, HttpClient? http = null, IGameWatcher? watcher = null, Func<string, string?, bool>? openApp = null, string version = "1.0.0") => new()
     {
         DataDir = Path.Combine(pc.Root, "data"), Http = http ?? pc.Http, Finder = new GameFolderFinder(pc.AppData, pc.Root), Watcher = watcher ?? pc.Watcher,
-        Open = t => opened?.Add(t), SetStartup = on => opened?.Add("startup " + on), ExePath = Path.Combine(pc.Root, "app.exe"), AppVersion = "1.0.0",
+        OpenApp = openApp ?? ((name, _) => { opened?.Add(name); return true; }), Open = t => opened?.Add(t), SetStartup = on => opened?.Add("startup " + on), ExePath = Path.Combine(pc.Root, "app.exe"), AppVersion = version,
     };
 
     static Task Run(Func<Task> test) => Session.Dispatch(async () => { await test(); return true; }, CancellationToken.None);
@@ -261,27 +281,211 @@ public class UiTests
         w.Close();
     });
 
+    /// <summary>Holds back one download until it's let go, like a slow connection.</summary>
+    sealed class SlowWeb(HttpMessageHandler inner, string part) : DelegatingHandler(inner)
+    {
+        public TaskCompletionSource Go = new();
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            if (r.RequestUri!.AbsoluteUri.Contains(part)) await Go.Task.WaitAsync(ct);
+            return await base.SendAsync(r, ct);
+        }
+    }
+
+    [Fact]
+    public Task Clicks_line_up_while_something_is_busy() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        var web = new SlowWeb(pc.Web, "maze-world");
+        var d = await SignedIn(For(pc, http: new HttpClient(web)));
+
+        // A slow world first, then more clicks while it's downloading.
+        d.Press("Install", "Maze");
+        await d.Until(() => d.Sees("Working…"));
+        d.Vm.PackCards.Single().Variant = d.Vm.PackCards.Single().Variants[1];
+        d.Press("Install", "Low Fire");
+        d.Press("Install", "Forever Flying");
+        Assert.Equal(["Installing Low Fire", "Installing Forever Flying"], d.Vm.Waiting.Select(j => j.Text));
+        Assert.False(d.Button("Waiting…", "Forever Flying").IsEffectivelyEnabled);
+        Assert.True(d.Sees("Next (2)"));
+        Assert.Equal("", Mods(pc)); // nothing runs side by side
+        d.Shot("queue");
+
+        // One is taken out again, and put back.
+        d.Press(d.Window.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.Content as string == "✕"));
+        Assert.Equal(["Installing Forever Flying"], d.Vm.Waiting.Select(j => j.Text));
+        d.Press("Install", "Low Fire");
+        web.Go.SetResult();
+        await d.Idle();
+        Assert.Equal("fabric-api-0.170.0+26.3.jar forever-flying-1.0.0+mc26.3.jar", Mods(pc));
+        Assert.Equal("low-fire-green-low-1.0.0.zip", Path.GetFileName(Assert.Single(Directory.GetFiles(pc.Game.ResourcePacks)))); // the style that was picked
+        Assert.Single(Directory.GetDirectories(pc.Game.Saves));
+        foreach (var name in new[] { "Maze", "Forever Flying", "Low Fire" }) Assert.Contains($"Installed {name} 1.0.0", d.Vm.Message); // every result stays readable
+        Assert.False(d.Vm.MessageIsError);
+
+        // Cancelling the running one goes on with the next; a failure doesn't stop the rest.
+        Publish(pc, "1.1.0");
+        await d.Click("Check again");
+        web.Go = new();
+        d.Press("Get new version", "Maze");
+        d.Press("Update all (2)");
+        Assert.False(d.Button("Waiting…", "Low Fire").IsEffectivelyEnabled);
+        await d.Click("Cancel");
+        Assert.Contains("Cancelled: Installing Maze.", d.Vm.Message);
+        Assert.Contains("Updated Forever Flying, Low Fire.", d.Vm.Message);
+        Assert.Contains("forever-flying-1.1.0+mc26.3.jar", Mods(pc));
+
+        // On this PC: a switch shows its new position while it waits, also when an earlier job replaces the file.
+        d.Vm.Page = ModMapManager.App.Page.Pc;
+        await d.Idle();
+        ToggleSwitch Switch(string name) => d.Window.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.IsEffectivelyVisible && t.DataContext is ItemVm i && i.Name == name);
+        d.Vm.Page = ModMapManager.App.Page.Get;
+        d.Window.UpdateLayout();
+        web.Go = new();
+        d.Press("Get new version", "Maze");
+        d.Vm.Page = ModMapManager.App.Page.Pc;
+        d.Window.UpdateLayout();
+        d.Press(Switch("Forever Flying"));
+        d.Press("Remove", "Low Fire");
+        Assert.False(Switch("Forever Flying").IsChecked);
+        Assert.False(Switch("Forever Flying").IsEffectivelyEnabled);
+        web.Go.SetResult();
+        await d.Idle();
+        Assert.Contains("forever-flying-1.1.0+mc26.3.jar.disabled", Mods(pc));
+        Assert.Empty(Directory.GetFiles(pc.Game.ResourcePacks));
+        Assert.Equal(2, Directory.GetDirectories(pc.Game.Saves).Length);
+
+        // Taking a switch out of the queue puts it back; "Cancel all" empties the queue.
+        d.Vm.Page = ModMapManager.App.Page.Get;
+        Publish(pc, "1.2.0");
+        await d.Click("Check again");
+        web.Go = new();
+        d.Press("Get new version", "Maze");
+        d.Vm.Page = ModMapManager.App.Page.Pc;
+        d.Window.UpdateLayout();
+        d.Press(Switch("Forever Flying"));
+        Assert.True(Switch("Forever Flying").IsChecked);
+        await d.Click("Cancel all");
+        Assert.False(Switch("Forever Flying").IsChecked);
+        Assert.Contains("forever-flying-1.1.0+mc26.3.jar.disabled", Mods(pc));
+        Assert.Equal(2, Directory.GetDirectories(pc.Game.Saves).Length);
+        d.Window.Close();
+    });
+
+    [Fact]
+    public Task Play_opens_the_right_launcher() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        pc.Put("../PrismLauncher/instances/My Pack/instance.cfg", "[General]\nname=Fun\n"u8.ToArray());
+        pc.Put("../PrismLauncher/instances/My Pack/minecraft/options.txt", []);
+        var opened = new List<string>();
+        var there = true;
+        var web = new SlowWeb(pc.Web, "maze-world");
+        var d = await SignedIn(For(pc, http: new HttpClient(web), openApp: (name, args) => { opened.Add($"{name} {args}".Trim()); return there; }));
+
+        // While something is being installed, Play waits for it.
+        d.Press("Install", "Forever Flying");
+        d.Press("Install", "Maze");
+        d.Press("Play");
+        await d.Until(() => d.Vm.BusyText.Contains("Maze"));
+        Assert.Empty(opened);
+        web.Go.SetResult();
+        await d.Idle();
+        Assert.Equal(["Minecraft Launcher"], opened);
+        Assert.True(d.Sees("Check that \"Fabric 26.3\" is chosen"));
+
+        d.Vm.Folder = d.Vm.Folders.Single(f => f.Name == "Fun");
+        await d.Idle();
+        await d.Click("Play");
+        Assert.Equal("Prism Launcher --launch \"My Pack\"", opened[^1]);
+        there = false;
+        await d.Click("Play");
+        Assert.True(d.Sees("Prism Launcher wasn't found"));
+        pc.Watcher.Game = true;
+        await d.Click("Play");
+        Assert.True(d.Sees("already running"));
+        d.Window.Close();
+    });
+
+    /// <summary>Only on the build machine: it adds something to the Start menu.</summary>
+    [Fact]
+    public void Apps_are_found_in_the_real_Start_menu()
+    {
+        if (!OperatingSystem.IsWindows() || Environment.GetEnvironmentVariable("CI") is null) return;
+        using var pc = new Pc();
+        var (told, program) = (Path.Combine(pc.Root, "told.txt"), Path.Combine(pc.Root, "launcher.cmd"));
+        File.WriteAllText(program, $"@echo %*> \"{told}\"\r\n");
+        var link = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Pretend Launcher.lnk");
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true)!)!;
+        var shortcut = shell.CreateShortcut(link);
+        shortcut.TargetPath = program;
+        shortcut.Save();
+        try
+        {
+            var opened = false;
+            for (var i = 0; i < 60 && !opened; i++) { opened = StartMenu.Open("Pretend Launcher", "--launch \"My Pack\""); if (!opened) Thread.Sleep(500); }
+            Assert.True(opened, "not found in the Start menu");
+            for (var i = 0; i < 60 && !(File.Exists(told) && new FileInfo(told).Length > 0); i++) Thread.Sleep(250);
+            Assert.Contains("--launch \"My Pack\"", File.ReadAllText(told));
+            Assert.False(StartMenu.Open("There is no such app", null));
+        }
+        finally { File.Delete(link); }
+    }
+
+    [Fact]
+    public Task Mods_are_on_the_left_and_worlds_on_the_right() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        var d = await SignedIn(For(pc));
+        double Left(string name) => d.Window.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible && t.Text == name && t.Classes.Contains("name")).TranslatePoint(default, d.Window)!.Value.X;
+        var middle = d.Window.Bounds.Width / 2;
+        Assert.True(Left("Forever Flying") < middle && Left("Low Fire") < middle && Left("Maze") > middle);
+        d.Vm.Search = "maze";
+        await d.Idle();
+        Assert.True(Left("Maze") > middle);
+        Assert.True(d.Sees("No mods here."));
+        d.Vm.Search = "";
+        await d.Idle();
+        await d.Click("Install", "Forever Flying");
+        await d.Click("Install", "Maze");
+        await d.Click("On this PC");
+        Assert.True(Left("Forever Flying") < middle && Left("Maze Tower") > middle);
+        d.Window.Close();
+    });
+
     /// <summary>The real thing: a real GitHub profile, real downloads and Fabric's real servers, in a pretend Minecraft folder.</summary>
     [Fact]
     public Task A_real_profile_works() => Run(async () =>
     {
         if (Environment.GetEnvironmentVariable("MMM_USER") is not { Length: > 0 } user) return;
         using var pc = new Pc();
-        using var http = new HttpClient(new RealWeb(new HttpClientHandler()));
+        var web = new SlowWeb(new RealWeb(new HttpClientHandler()), "knotts-berry-farm");
+        using var http = new HttpClient(web);
         http.DefaultRequestHeaders.UserAgent.ParseAdd("mod-map-manager-test");
         pc.Put("mods/some-other-mod-2.1.0.jar", Pc.ModJar("some-other-mod", "2.1.0", ">=26.1", "fabric-api"));
         pc.Put("mods/old-mod-1.4.jar", Pc.ModJar("old-mod", "1.4", "~1.21"));
         pc.Put("saves/New World/level.dat", Pc.LevelDat("My Survival World", "26.3", DateTimeOffset.Now.AddDays(-2).ToUnixTimeMilliseconds()));
-        var d = await Open(For(pc, http: http, watcher: new GameWatcher()));
+        var d = await Open(For(pc, http: http, watcher: new GameWatcher(), version: "99.0.0"));
         d.Vm.UserInput = user;
         await d.Click("Start");
         Assert.True(d.Vm.Catalog!.Projects.Count >= 15, string.Join(", ", d.Vm.Catalog.Projects.Select(p => p.Name)));
         d.Shot("get");
+        // Several clicks in a row, the first one on a larger world.
+        foreach (var name in new[] { "Knott's Berry Farm", "Forever Flying", "Hit Flash", "Maze Tower" }) d.Press("Install", name);
+        Assert.Equal(3, d.Vm.Waiting.Count);
+        d.Shot("queue");
+        web.Go.SetResult();
+        await d.Idle();
+        Assert.False(d.Vm.MessageIsError, d.Vm.Message);
         foreach (var p in d.Vm.Catalog.Projects.Where(p => p.Files[0].Size < 12 << 20).ToList())
         {
-            await d.Vm.InstallAsync(d.Vm.Cards.Single(c => c.Project.Id == p.Id));
+            if (Manager.StatusOf(p, d.Vm.Installed, d.Vm.Game!, null) == Status.UpToDate) continue; // from the queue
+            await d.Vm.InstallAsync(d.Vm.ModCards.Concat(d.Vm.PackCards).Concat(d.Vm.WorldCards).Single(c => c.Project.Id == p.Id));
             Assert.False(d.Vm.MessageIsError, $"{p.Name}: {d.Vm.Message}");
-            Assert.Equal(Status.UpToDate, d.Vm.Cards.Single(c => c.Project.Id == p.Id).Status);
+            Assert.Equal(Status.UpToDate, d.Vm.ModCards.Concat(d.Vm.PackCards).Concat(d.Vm.WorldCards).Single(c => c.Project.Id == p.Id).Status);
         }
         d.Shot("get-installed");
         Assert.True(Fabric.IsReady(pc.Game.Path, d.Vm.Game!, [[">=0.19.5"]]));
@@ -296,7 +500,7 @@ public class UiTests
         await d.Click("Backups");
         d.Shot("backups-dark");
         await d.Click("Get");
-        d.Window.Width = 760;
+        d.Window.Width = 920;
         d.Shot("get-narrow-dark");
         // The Windows check of the finished .exe starts from this list, because GitHub limits anonymous visits from shared machines.
         if (Environment.GetEnvironmentVariable("MMM_SAVE_CATALOG") is { } keep) File.Copy(Path.Combine(pc.Root, "data", "catalog.json"), keep, true);

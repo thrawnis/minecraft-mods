@@ -88,6 +88,35 @@ public sealed class Fabric(HttpClient http)
         return name;
     }
 
+    /// <summary>
+    /// The launcher's Fabric entry that plays this folder with this Minecraft version. Marks it as used just now, so the
+    /// launcher puts it first, unless the launcher is open: it would overwrite that. Null when there's no such entry.
+    /// </summary>
+    public static string? PickEntry(GameFolder folder, string game, bool launcherOpen)
+    {
+        if (folder.LauncherRoot is not { } root) return null;
+        string? name = null;
+        foreach (var file in ProfileFiles(root))
+            try
+            {
+                var json = JsonNode.Parse(File.ReadAllText(file));
+                var entry = (json?["profiles"] as JsonObject)?.Select(p => p.Value).OfType<JsonObject>()
+                    .Where(p => Text(p, "lastVersionId") is { } id && id.StartsWith("fabric-loader-") && id.EndsWith("-" + game)
+                        && SamePath(Text(p, "gameDir") is { Length: > 0 } dir ? dir : root, folder.Path))
+                    .MaxBy(p => Text(p, "lastUsed") ?? "", StringComparer.Ordinal);
+                if (entry is null) continue;
+                name ??= Text(entry, "name") is { Length: > 0 } n ? n : Text(entry, "lastVersionId");
+                if (launcherOpen) continue;
+                entry["lastUsed"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
+                Json.WriteFile(file, json!.ToJsonString(Json.Options));
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException) { } // only a convenience
+        return name;
+    }
+
+    static string? Text(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    static bool SamePath(string a, string b) => GameFolderFinder.PathComparer.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)));
+
     public sealed record ApiFile(string FileName, string Url, string Sha256);
 
     /// <summary>Fabric API builds for a Minecraft version, newest first.</summary>

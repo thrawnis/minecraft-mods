@@ -145,6 +145,23 @@ public class ReadingTests
     }
 
     [Fact]
+    public void The_launchers_Fabric_entry_is_picked()
+    {
+        using var pc = new Pc();
+        var file = Path.Combine(pc.Game.Path, "launcher_profiles.json");
+        Assert.Null(Fabric.PickEntry(pc.Game, "26.3", false));
+        File.WriteAllText(file, """{"profiles":{"a":{"name":"Old","lastVersionId":"fabric-loader-0.19.5-26.3","lastUsed":"2026-01-01T00:00:00.000Z"},"b":{"name":"New","lastVersionId":"fabric-loader-0.20.1-26.3","lastUsed":"2026-02-01T00:00:00.000Z"},"c":{"name":"Elsewhere","gameDir":"/elsewhere","lastVersionId":"fabric-loader-0.20.1-26.3","lastUsed":"2026-03-01T00:00:00.000Z"},"d":{"name":"Plain","lastVersionId":"26.3"},"e":{"name":"Other","lastVersionId":"fabric-loader-0.20.1-26.1"}},"keep":1}""");
+        var before = File.ReadAllText(file);
+        Assert.Equal("New", Fabric.PickEntry(pc.Game, "26.3", launcherOpen: true));
+        Assert.Equal(before, File.ReadAllText(file)); // an open launcher would overwrite it
+        Assert.Equal("Other", Fabric.PickEntry(pc.Game, "26.1", false));
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!;
+        Assert.True(string.CompareOrdinal((string)json["profiles"]!["e"]!["lastUsed"]!, "2026-06") > 0);
+        Assert.Equal("2026-02-01T00:00:00.000Z", (string)json["profiles"]!["b"]!["lastUsed"]!);
+        Assert.Equal(1, (int)json["keep"]!);
+    }
+
+    [Fact]
     public void Bundled_libraries_and_odd_json_are_understood()
     {
         using var pc = new Pc();

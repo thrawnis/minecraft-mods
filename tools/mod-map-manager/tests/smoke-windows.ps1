@@ -8,6 +8,12 @@ New-Item -ItemType Directory -Force $mc, $data, $Shots | Out-Null
 '{"profiles":{},"settings":{},"version":3}' | Set-Content "$mc\launcher_profiles.json"
 if ($Catalog) { Copy-Item $Catalog "$data\catalog.json" }
 
+# A pretend launcher in the Start menu, for the Play button.
+$played = "$env:TEMP\played.txt"; Remove-Item $played -ErrorAction SilentlyContinue
+"@echo played> `"$played`"" | Set-Content "$env:TEMP\pretend-launcher.cmd"
+$link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Programs'))\Minecraft Launcher.lnk")
+$link.TargetPath = "$env:TEMP\pretend-launcher.cmd"; $link.Save()
+
 function Shot($name) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
@@ -48,6 +54,11 @@ try {
     if (-not (Get-ChildItem "$mc\versions\fabric-loader-*\*.json")) { throw "Fabric wasn't set up." }
     if (-not (Get-Content "$mc\launcher_profiles.json" -Raw | Select-String "fabric-loader")) { throw "The launcher has no Fabric entry." }
 
+    Click "Play"
+    for ($i = 0; $i -lt 80 -and -not (Test-Path $played); $i++) { Start-Sleep -Milliseconds 250 }
+    Shot "4-play"
+    if (-not (Test-Path $played)) { throw "Play didn't open the launcher." }
+
     $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run").ModMapManager
     if ($run -ne "`"$((Resolve-Path $Exe).Path)`" --background") { throw "Wrong start-up entry: $run" }
 
@@ -65,5 +76,6 @@ try {
 finally {
     if (-not $proc.HasExited) { $proc.Kill() }
     if (Test-Path "$data\errors.log") { Get-Content "$data\errors.log" }
+    Remove-Item $link.FullName -ErrorAction SilentlyContinue
     Remove-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" ModMapManager -ErrorAction SilentlyContinue
 }

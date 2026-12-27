@@ -15,7 +15,7 @@ public sealed partial class CardVm : ObservableObject
     public string Name => Project.Name;
     public string Description => Project.Description;
     public Kind Kind => Project.Kind;
-    public string KindText => MainVm.KindName(Kind);
+    public string Key => "project:" + Project.Id;
     public List<Choice> Variants { get; }
     public bool HasVariants => Variants.Count > 1;
 
@@ -26,26 +26,31 @@ public sealed partial class CardVm : ObservableObject
     [ObservableProperty] bool _canInstall;
     [ObservableProperty] bool _isInstalled;
     [ObservableProperty] bool _canAddCopy;
+    [ObservableProperty] bool _canPickVariant;
 
     public CardVm(MainVm main, Project project, IReadOnlyList<InstalledItem> installed)
     {
         (_main, Project) = (main, project);
         Variants = project.Variants.Select(v => new Choice(v, char.ToUpper(v[0]) + v[1..].Replace('-', ' '))).ToList();
-        var have = installed.FirstOrDefault(i => i.ProjectId == project.Id)?.Variant;
+        var have = HadVariant = installed.FirstOrDefault(i => i.ProjectId == project.Id)?.Variant;
         _variant = Variants.FirstOrDefault(v => v.Value == have) ?? Variants.FirstOrDefault();
         Update();
     }
 
     partial void OnVariantChanged(Choice? value) => Update();
 
+    /// <summary>The installed style when this card was made. When that changes, the card starts again from the new one.</summary>
+    public string? HadVariant { get; }
+    public string? InstalledVariant => _main.Installed.FirstOrDefault(i => i.ProjectId == Project.Id)?.Variant;
+
     public CatalogFile? File => Manager.FileFor(Project, _main.Game ?? "", Variant?.Value);
 
-    void Update()
+    public void Update()
     {
         var game = _main.Game ?? "";
         Status = Manager.StatusOf(Project, _main.Installed, game, Variant?.Value);
         var file = File ?? Project.Files[0];
-        Meta = $"Version {file.Version}  ·  {Text.Size(file.Size)}" + (Project.GameText is "" ? "" : $"  ·  Minecraft {Project.GameText}");
+        Meta = $"Version {file.Version}  ·  {Text.Size(file.Size)}" + (Project.GameText is "" ? "" : "  ·  " + (Project.GameText.StartsWith("Any ") ? "Any Minecraft " + Project.GameText[4..] : "Minecraft " + Project.GameText));
         Button = Status switch
         {
             Status.NotInstalled => "Install",
@@ -57,6 +62,10 @@ public sealed partial class CardVm : ObservableObject
         IsInstalled = Status == Status.UpToDate;
         CanInstall = _main.Folder is not null && Status is Status.NotInstalled or Status.UpdateAvailable or Status.OtherVersion;
         CanAddCopy = IsInstalled && Kind == Kind.World;
+        CanPickVariant = !_main.IsPending(Key);
+        if (CanPickVariant) return;
+        Button = _main.IsWorking(Key) ? "Working…" : "Waiting…";
+        IsInstalled = CanInstall = CanAddCopy = false;
     }
 
     [RelayCommand] Task Install() => _main.InstallAsync(this);
@@ -72,7 +81,10 @@ public sealed partial class ItemVm(MainVm main, InstalledItem item) : Observable
     public bool IsWorld => item.Kind == Kind.World;
     public bool HasSwitch => item.Kind != Kind.World && item.Error is null;
     public bool IsMine => item.ProjectId is not null;
-    public bool Enabled { get => item.Enabled; set => _ = main.SetEnabledAsync(item, value); }
+    public string Key => MainVm.KeyOf(item);
+    public bool Free => !main.IsPending(Key);
+    public bool Enabled { get => main.SwitchedTo(Key) ?? item.Enabled; set { if (value != Enabled) _ = main.SetEnabledAsync(item, value); } }
+    public void QueueChanged() { OnPropertyChanged(nameof(Free)); OnPropertyChanged(nameof(Enabled)); }
     public string SwitchName => $"Turn {item.Name} on or off";
     public string Detail => string.Join("  ·  ", new[]
     {
@@ -95,7 +107,10 @@ public sealed partial class ProblemVm(MainVm main, Problem problem) : Observable
     public string Detail => problem.Detail;
     public string FixLabel => problem.FixLabel ?? "";
     public bool HasFix => problem.Fix is not null;
-    [RelayCommand] Task Fix() => main.FixAsync([problem]);
+    public string Key => MainVm.KeyOf(problem);
+    public bool Free => !main.IsPending(Key);
+    public void QueueChanged() => OnPropertyChanged(nameof(Free));
+    [RelayCommand] Task Fix() => main.FixAsync(problem);
 }
 
 public sealed partial class BackupVm(MainVm main, BackupEntry entry, long size) : ObservableObject
@@ -105,6 +120,8 @@ public sealed partial class BackupVm(MainVm main, BackupEntry entry, long size) 
     public string Detail => $"{entry.When.LocalDateTime:g}  ·  {Text.Size(size)}";
     public string RestoreLabel => entry.WorldZip is null ? "Undo" : "Restore";
     [ObservableProperty] bool _confirming;
+    public bool Free => !main.IsPending("backup:" + entry.Id);
+    public void QueueChanged() => OnPropertyChanged(nameof(Free));
     [RelayCommand] Task Restore() => main.RestoreAsync(entry);
     [RelayCommand] void AskDelete() => Confirming = true;
     [RelayCommand] void KeepIt() => Confirming = false;
@@ -119,7 +136,6 @@ public sealed partial class MainVm : ObservableObject
     readonly GitHubCatalog _github;
     readonly Manager _manager;
     readonly AppSettings _settings;
-    CancellationTokenSource? _cancel;
     BackupEntry? _undo;
     bool _loading;
 
@@ -128,39 +144,42 @@ public sealed partial class MainVm : ObservableObject
 
     public ObservableCollection<GameFolder> Folders { get; } = [];
     public ObservableCollection<string> Games { get; } = [];
-    public ObservableCollection<CardVm> Cards { get; } = [];
+    public ObservableCollection<CardVm> ModCards { get; } = [];
+    public ObservableCollection<CardVm> PackCards { get; } = [];
+    public ObservableCollection<CardVm> WorldCards { get; } = [];
+    readonly Dictionary<string, CardVm> _cards = [];
     public ObservableCollection<ItemVm> Mods { get; } = [];
     public ObservableCollection<ItemVm> Packs { get; } = [];
     public ObservableCollection<ItemVm> Worlds { get; } = [];
     public ObservableCollection<ProblemVm> Problems { get; } = [];
     public ObservableCollection<BackupVm> BackupList { get; } = [];
-    public List<Choice> Kinds { get; } = [new("", "Everything"), new("Mod", "Mods"), new("ResourcePack", "Resource packs"), new("World", "Worlds")];
 
     [ObservableProperty] Page _page;
     [ObservableProperty] bool _welcome;
     [ObservableProperty] string _userInput = "";
     [ObservableProperty] GameFolder? _folder;
     [ObservableProperty] string? _game;
-    [ObservableProperty] Choice _kindFilter;
     [ObservableProperty] string _search = "";
     [ObservableProperty] bool _notify;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Idle))] bool _busy;
-    [ObservableProperty] string _busyText = "";
-    [ObservableProperty] double _busyValue;
-    [ObservableProperty] bool _busyUnknown = true;
     [ObservableProperty] string? _message;
     [ObservableProperty] bool _messageIsError;
     [ObservableProperty] bool _canUndo;
     [ObservableProperty] string? _warning;
     [ObservableProperty] int _updates;
     [ObservableProperty] string _updateAllText = "";
-    [ObservableProperty] bool _canFixAll;
     [ObservableProperty] string? _appUpdate;
     [ObservableProperty] string _backupSummary = "";
     [ObservableProperty] bool _noCards;
     [ObservableProperty] string _noCardsText = "";
 
-    public bool Idle => !Busy;
+    public bool CanPlay => !IsPending("play");
+    public bool CanUpdateAll => !IsPending("update-all");
+    public bool CanFixAll => !IsPending("fix-all");
+    public bool ManyFixes => Problems.Count(p => p.HasFix) > 1;
+    public bool NoModCards => NothingMatches(ModCards);
+    public bool NoWorldCards => NothingMatches(WorldCards);
+    public bool HasPackCards => PackCards.Count > 0;
+    bool NothingMatches(ObservableCollection<CardVm> cards) => cards.Count == 0 && !NoCards && Catalog is not null;
     public bool NoFolder => Folder is null && !Welcome;
     public bool HasFolder => Folder is not null;
     public bool NoProblems => Problems.Count == 0 && HasFolder;
@@ -178,7 +197,6 @@ public sealed partial class MainVm : ObservableObject
     public MainVm(Services services)
     {
         _s = services;
-        _kindFilter = Kinds[0];
         _settings = Json.Load<AppSettings>(_s.SettingsFile) ?? new AppSettings();
         _github = new GitHubCatalog(_s.Http, Path.Combine(_s.DataDir, "catalog.json"));
         _manager = new Manager(_s.Http, new BackupStore(Path.Combine(_s.DataDir, "Backups")), _s.Watcher);
@@ -187,7 +205,10 @@ public sealed partial class MainVm : ObservableObject
         _notify = _settings.CheckAtStartup || _welcome;
     }
 
-    public static string KindName(Kind k) => k switch { Kind.Mod => "Mod", Kind.ResourcePack => "Resource pack", _ => "World" };
+    /// <summary>The same for a file that was turned on or off meanwhile.</summary>
+    public static string KeyOf(InstalledItem i) => "item:" + BasePath(i);
+    public static string KeyOf(Problem p) => "fix:" + p.Title;
+    static string BasePath(InstalledItem i) => i.Path.EndsWith(Scanner.Disabled) ? i.Path[..^Scanner.Disabled.Length] : i.Path;
     void Save() => Json.Save(_s.SettingsFile, _settings);
 
     // ---- Starting ----
@@ -257,7 +278,7 @@ public sealed partial class MainVm : ObservableObject
         Catalog = await _github.FetchAsync(_settings.GitHubUser!, ct);
         AfterCatalog();
         return null;
-    });
+    }, keys: "check");
 
     void AfterCatalog()
     {
@@ -296,21 +317,40 @@ public sealed partial class MainVm : ObservableObject
     void ShowForGame()
     {
         Fill(Problems, Folder is null ? [] : ProblemChecker.Check(_manager, Folder, Installed, Game, Catalog).Select(p => new ProblemVm(this, p)));
-        CanFixAll = Problems.Count(p => p.HasFix) > 1;
         ShowCards();
         var updates = AllUpdates();
         Updates = updates.Count;
         UpdateAllText = $"Update all ({updates.Count})";
-        foreach (var n in new[] { nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(ManyFixes), nameof(NoFolder), nameof(HasFolder), nameof(NoProblems), nameof(HasProblems), nameof(NoMods), nameof(NoPacks), nameof(NoWorlds), nameof(NoBackups), nameof(PcTab), nameof(GetTab) }) OnPropertyChanged(n);
     }
 
     void ShowCards()
     {
         var all = Catalog?.Projects ?? [];
-        Fill(Cards, all.Where(p => (KindFilter.Value is "" || p.Kind.ToString() == KindFilter.Value) && (Search.Trim() is "" || (p.Name + " " + p.Description).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .Select(p => new CardVm(this, p, Installed)));
-        NoCards = Cards.Count == 0 && Catalog is not null;
+        var found = all.Where(p => Search.Trim() is "" || (p.Name + " " + p.Description).Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)).Select(CardFor).ToList();
+        Show(ModCards, Kind.Mod);
+        Show(PackCards, Kind.ResourcePack);
+        Show(WorldCards, Kind.World);
+        NoCards = found.Count == 0 && Catalog is not null;
         NoCardsText = all.Count == 0 ? "No Minecraft mods, resource packs or worlds were found on this GitHub profile." : "Nothing matches.";
+        foreach (var n in new[] { nameof(NoModCards), nameof(NoWorldCards), nameof(HasPackCards) }) OnPropertyChanged(n);
+
+        // Cards stay where they are when nothing was added or removed: you may be clicking one while the queue is running.
+        void Show(ObservableCollection<CardVm> to, Kind kind)
+        {
+            var cards = found.Where(c => c.Kind == kind).ToList();
+            if (!to.SequenceEqual(cards)) Fill(to, cards);
+        }
+    }
+
+    CardVm CardFor(Project p)
+    {
+        var card = _cards.GetValueOrDefault(p.Id);
+        if (card is not null && card.Project == p && card.HadVariant == card.InstalledVariant) { card.Update(); return card; }
+        var made = _cards[p.Id] = new CardVm(this, p, Installed);
+        // The list was read again from GitHub: keep the style you picked.
+        if (card?.Variant is { } picked && card.HadVariant == made.HadVariant) made.Variant = made.Variants.FirstOrDefault(v => v == picked) ?? made.Variant;
+        return made;
     }
 
     /// <summary>Mods and packs with a newer version. Worlds are left out: a new copy of a world is something to choose.</summary>
@@ -324,8 +364,7 @@ public sealed partial class MainVm : ObservableObject
     }
 
     partial void OnSearchChanged(string value) => ShowCards();
-    partial void OnKindFilterChanged(Choice value) => ShowCards();
-    partial void OnPageChanged(Page value) => Message = null;
+    partial void OnPageChanged(Page value) { if (Idle) Dismiss(); }
 
     partial void OnFolderChanged(GameFolder? value)
     {
@@ -373,83 +412,92 @@ public sealed partial class MainVm : ObservableObject
 
     // ---- Doing things ----
 
-    void Say(string text, bool error = false) { Message = text; MessageIsError = error; CanUndo = false; _undo = null; }
-    [RelayCommand] void Dismiss() => Message = null;
-    [RelayCommand] void Cancel() => _cancel?.Cancel();
+    // A job may have to wait for others, so each one looks up what it's about again when its turn comes.
 
-    /// <summary>Runs one task at a time, with progress, and turns every failure into a plain message.</summary>
-    async Task<bool> Run(string text, Func<IProgress<Progress>, CancellationToken, Task<string?>> action, bool refresh = true)
+    public Task InstallAsync(CardVm card)
     {
-        if (Busy) return false;
-        Busy = true; BusyText = text; BusyUnknown = true; BusyValue = 0; Message = null;
-        using var cancel = _cancel = new CancellationTokenSource();
-        var ok = false;
-        try
+        var (folder, game, before, variant, id) = (Folder!, Game ?? "", card.Status, card.Variant?.Value, card.Project.Id);
+        return Run($"{(before == Status.UpdateAvailable && card.Kind != Kind.World ? "Updating" : "Installing")} {card.Name}", async (p, ct) =>
         {
-            var progress = new Progress<Progress>(p => { BusyText = p.Text; BusyUnknown = p.Fraction is null; BusyValue = (p.Fraction ?? 0) * 100; });
-            if (await action(progress, cancel.Token) is { } done) Say(done);
-            ok = true;
-        }
-        catch (OperationCanceledException) { Say("Cancelled."); }
-        catch (UserError e) { Say(e.Message, true); if (e.InnerException is not null) _s.Log(e); }
-        catch (Exception e) { _s.Log(e); Say($"Something unexpected went wrong, and it was stopped. ({e.Message})", true); }
-        if (refresh)
-            try { await Rescan(); }
-            catch (Exception e) { _s.Log(e); Say($"The Minecraft folder couldn't be read. ({e.Message})", true); }
-        _cancel = null;
-        Busy = false;
-        return ok;
+            var project = Catalog?.Projects.FirstOrDefault(x => x.Id == id) ?? card.Project;
+            if (before != Status.UpToDate && Manager.StatusOf(project, Installed, game, variant) == Status.UpToDate) return null; // "Update all" already did it
+            var file = Manager.FileFor(project, game, variant) ?? throw new UserError($"{project.Name} has no file for Minecraft {game}.");
+            return await _manager.InstallAsync(folder, project, file, game, Catalog, p, ct);
+        }, keys: card.Key);
     }
 
-    public Task InstallAsync(CardVm card) => Run("Starting", async (p, ct) =>
-        await _manager.InstallAsync(Folder!, card.Project, card.File!, Game ?? "", Catalog, p, ct));
-
     [RelayCommand]
-    Task UpdateAll() => Run("Starting", async (p, ct) =>
+    Task UpdateAll()
     {
-        var updates = AllUpdates();
-        var done = new List<string>();
-        foreach (var c in updates)
-            try { await _manager.InstallAsync(Folder!, c.Project, c.File!, Game ?? "", Catalog, p, ct); done.Add(c.Name); }
-            catch (OperationCanceledException) when (done.Count > 0) { return $"Cancelled. Already updated: {string.Join(", ", done)}."; }
-            catch (UserError e) when (done.Count > 0) { throw new UserError($"{e.Message} Already updated: {string.Join(", ", done)}.", e); }
-        return $"Updated {string.Join(", ", done)}.";
-    });
+        var game = Game ?? "";
+        return Run("Updating everything", async (p, ct) =>
+        {
+            var updates = AllUpdates();
+            if (updates.Count == 0) return null;
+            var done = new List<string>();
+            foreach (var c in updates)
+                try { await _manager.InstallAsync(Folder!, c.Project, c.File!, game, Catalog, p, ct); done.Add(c.Name); }
+                catch (OperationCanceledException) when (done.Count > 0) { return $"Cancelled. Already updated: {string.Join(", ", done)}."; }
+                catch (UserError e) when (done.Count > 0) { throw new UserError($"{e.Message} Already updated: {string.Join(", ", done)}.", e); }
+            return $"Updated {string.Join(", ", done)}.";
+        }, keys: ["update-all", .. AllUpdates().Select(c => c.Key)]);
+    }
+
+    /// <summary>The item as it is now: an earlier job may have updated it, turned it off or removed it.</summary>
+    InstalledItem Now(InstalledItem item) =>
+        Installed.FirstOrDefault(i => i.Kind == item.Kind && GameFolderFinder.PathComparer.Equals(BasePath(i), BasePath(item)))
+        ?? Installed.FirstOrDefault(i => i.Kind == Kind.Mod && item.Kind == Kind.Mod && i.ModId is not null && i.ModId == item.ModId)
+        ?? throw new UserError($"{item.Name} isn't there any more, so nothing was changed.");
 
     public async Task RemoveAsync(InstalledItem item)
     {
         BackupEntry? entry = null;
-        if (!await Run($"Removing {item.Name}", async (_, _) => { entry = await _manager.RemoveAsync(Folder!, [item]); return $"{item.Name} was moved to Backups."; })) return;
+        if (!await Run($"Removing {item.Name}", async (_, _) => { entry = await _manager.RemoveAsync(Folder!, [Now(item)]); return $"{item.Name} was moved to Backups."; }, keys: KeyOf(item))) return;
+        if (_results.Count != 1) return; // with several results, it wouldn't be clear what "Undo" is about
         _undo = entry;
         CanUndo = entry is not null;
     }
 
     [RelayCommand] Task Undo() => _undo is { } e ? RestoreAsync(e) : Task.CompletedTask;
 
-    public Task SetEnabledAsync(InstalledItem item, bool on) => Run(on ? "Turning on" : "Turning off", async (_, _) =>
+    public Task SetEnabledAsync(InstalledItem item, bool on) => Run($"Turning {(on ? "on" : "off")} {item.Name}", async (_, _) =>
     {
-        await _manager.SetEnabledAsync(Folder!, item, on);
+        var now = Now(item);
+        if (now.Enabled != on) await _manager.SetEnabledAsync(Folder!, now, on);
         return null;
-    });
+    }, turnOn: on, keys: KeyOf(item));
 
     public Task BackUpAsync(InstalledItem item) => Run($"Backing up {item.Name}", async (p, ct) =>
     {
-        await _manager.BackUpWorldAsync(Folder!, item, p, ct);
+        await _manager.BackUpWorldAsync(Folder!, Now(item), p, ct);
         return $"{item.Name} is backed up. You'll find it under Backups.";
-    });
+    }, keys: KeyOf(item));
 
-    public Task FixAsync(IReadOnlyList<Problem> problems) => Run("Fixing", async (p, ct) =>
+    Task FixAsync(string text, IReadOnlyList<Problem> problems, params string[] keys) => Run(text, async (p, ct) =>
     {
-        foreach (var x in problems) await x.Fix!(p, ct);
-        return problems.Count == 1 ? $"Fixed: {problems[0].Title}." : $"Fixed {Text.Count(problems.Count, "problem")}.";
-    });
+        var fixedOnes = new List<Problem>();
+        foreach (var title in problems.Select(x => x.Title))
+        {
+            // Something earlier in the queue may have solved it already.
+            if (Problems.FirstOrDefault(x => x.Title == title)?.Problem is not { Fix: { } fix } now) continue;
+            await fix(p, ct);
+            fixedOnes.Add(now);
+        }
+        return fixedOnes.Count switch { 0 => null, 1 => $"Fixed: {fixedOnes[0].Title}.", var n => $"Fixed {Text.Count(n, "problem")}." };
+    }, keys: keys);
+
+    public Task FixAsync(Problem problem) => FixAsync($"Fixing: {problem.Title}", [problem], KeyOf(problem));
 
     [RelayCommand]
-    Task FixAll() => FixAsync(Problems.Where(p => p.HasFix).Select(p => p.Problem).ToList());
+    Task FixAll()
+    {
+        var all = Problems.Where(p => p.HasFix).Select(p => p.Problem).ToList();
+        return FixAsync("Fixing all problems", all, ["fix-all", .. all.Select(KeyOf)]);
+    }
 
-    public Task RestoreAsync(BackupEntry entry) => Run("Restoring", async (p, ct) => await _manager.RestoreAsync(entry, p, ct));
+    public Task RestoreAsync(BackupEntry entry) => Run($"Restoring: {entry.Title}", async (p, ct) => await _manager.RestoreAsync(entry, p, ct), keys: "backup:" + entry.Id);
 
-    public Task DeleteBackupAsync(BackupEntry entry) => Run("Deleting the backup", async (_, _) =>
+    public Task DeleteBackupAsync(BackupEntry entry) => Run($"Deleting the backup: {entry.Title}", async (_, _) =>
     {
         await Task.Run(() =>
         {
@@ -457,13 +505,40 @@ public sealed partial class MainVm : ObservableObject
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new UserError("Windows didn't allow this backup to be deleted. Close any open folders and try again.", e); }
         });
         return "The backup was deleted.";
-    });
+    }, keys: "backup:" + entry.Id);
+
+    /// <summary>Opens the launcher that belongs to the chosen folder. In the queue too, so everything you asked for before it is ready first.</summary>
+    [RelayCommand]
+    Task Play()
+    {
+        if (Folder is not { } folder) return Task.CompletedTask;
+        var game = Game ?? "";
+        return Run("Opening Minecraft", (_, _) => Task.Run<string?>(() =>
+        {
+            if (_s.Watcher.GameRunning(folder)) throw new UserError("Minecraft is already running.");
+            var (app, arguments, next) = folder switch
+            {
+                { LauncherRoot: not null } => ("Minecraft Launcher", null, Fabric.PickEntry(folder, game, _s.Watcher.LauncherRunning()) is { } entry
+                    ? $"Check that \"{entry}\" is chosen next to the Play button, then press Play." : "Press Play there."),
+                // Prism keeps the game in a folder inside the instance, and starts an instance by its folder's name.
+                { Launcher: LauncherKind.Prism } => ("Prism Launcher", (string?)$"--launch \"{Path.GetFileName(Path.GetDirectoryName(folder.Path))}\"", $"It starts \"{folder.Name}\"."),
+                { Launcher: LauncherKind.CurseForge } => ("CurseForge", null, $"Press Play on \"{folder.Name}\" there."),
+                { Launcher: LauncherKind.Modrinth } => ("Modrinth App", null, $"Press Play on \"{folder.Name}\" there."),
+                _ => throw new UserError("The app doesn't know which launcher this folder belongs to. Start Minecraft from that launcher."),
+            };
+            if (!_s.OpenApp(app, arguments)) throw new UserError($"{app} wasn't found in the Start menu. Open it yourself, or install it first.");
+            return $"{app} is opening. {next}";
+        }), refresh: false, keys: "play");
+    }
 
     [RelayCommand]
     async Task UpdateApp()
     {
         if (Catalog?.App is not { } release) return;
-        if (await Run("Updating the app", async (p, ct) => { await SelfUpdate.ApplyAsync(_s.Http, release, _s.ExePath, p, ct); return null; }, refresh: false)) _s.Restart();
+        var done = Run("Updating the app", async (p, ct) => { await SelfUpdate.ApplyAsync(_s.Http, release, _s.ExePath, p, ct); return null; }, refresh: false, keys: "app");
+        if (!await done) return;
+        if (Busy) await _drained.Task; // finish what was asked for meanwhile, then start again
+        _s.Restart();
     }
 
     // ---- Notifications ----

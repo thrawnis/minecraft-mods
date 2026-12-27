@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         {
             if (!Vm.Busy || e.CloseReason is WindowCloseReason.OSShutdown) return;
             e.Cancel = true; // finish or cancel first; the window can be closed right after
-            Vm.CancelCommand.Execute(null);
+            Vm.CancelAllCommand.Execute(null);
             Vm.BusyText = "Finishing up, then you can close the app";
         };
     }

@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.0.1 |
+| **App version** | 1.1.0 |
 
 ## Dependencies
 
@@ -22,12 +22,14 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.0.1.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.1.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. Type your GitHub username and press **Start**. No password is needed; only public projects are read.
 
 ## Usage
+
+Mods and resource packs are on the left, maps and worlds on the right.
 
 | Page | What it does |
 |---|---|
@@ -38,7 +40,13 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on your G
 
 At the top right, choose which Minecraft to manage and which **Version** you play with mods. The app picks the matching files.
 
-**To try it:** install any mod, open the Minecraft Launcher, choose the **fabric-loader** entry next to the Play button, and press Play.
+**Doing several things:** keep clicking while something is running. Each click lines up and shows **Waiting…**; the bar at the bottom lists what's next. **✕** takes one out, **Cancel** stops the running one, and **Cancel all** stops everything. If one fails, the rest still goes on. Things are done one after another on purpose: they change the same Minecraft folder, and side by side they could get in each other's way.
+
+![Several installs in the queue](docs/queue.png)
+
+**Play** opens your launcher once everything in the queue is done. With the Minecraft Launcher, check that the Fabric entry is chosen and press Play there: only the launcher can sign you in. Prism Launcher starts the chosen instance straight away. CurseForge and Modrinth App open, and you press Play there.
+
+**To try it:** install any mod, press **Play** at the top right, choose the **Fabric** entry in the Minecraft Launcher, and press Play there.
 
 ![The On this PC page](docs/on-this-pc.png)
 
@@ -86,5 +94,6 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.1.0** — Two columns: mods on the left, maps and worlds on the right. Clicks line up while something is running. A **Play** button opens your launcher.
 - **1.0.1** — Understands mods that have one file for every Minecraft 26.x.
 - **1.0.0** — Initial release.

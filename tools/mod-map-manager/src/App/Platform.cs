@@ -13,6 +13,8 @@ public sealed class Services
     public required GameFolderFinder Finder { get; init; }
     public required IGameWatcher Watcher { get; init; }
     public Action<string> Open { get; init; } = OpenInWindows;
+    /// <summary>Opens an installed app by its name in the Start menu. False when it isn't there.</summary>
+    public Func<string, string?, bool> OpenApp { get; init; } = StartMenu.Open;
     public Action<bool> SetStartup { get; init; } = Startup.Set;
     public Func<Task<string?>> PickFolder { get; set; } = () => Task.FromResult<string?>(null);
     public Action Restart { get; set; } = () => { };
@@ -48,6 +50,39 @@ public sealed class Services
         // Only web pages and existing folders: never run a file.
         if (!target.StartsWith("https://") && !Directory.Exists(target)) return;
         using var p = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+    }
+}
+
+/// <summary>Finds apps the way the Start menu does, so it works for apps from the Microsoft Store as well.</summary>
+public static class StartMenu
+{
+    public static bool Open(string name, string? arguments)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        var opened = false;
+        Exception? error = null;
+        var thread = new Thread(() => { try { opened = OperatingSystem.IsWindows() && OpenInWindows(name, arguments); } catch (Exception e) { error = e; } });
+        thread.SetApartmentState(ApartmentState.STA); // the Windows shell asks for this
+        thread.Start();
+        thread.Join();
+        return error is null ? opened : throw new UserError($"{name} couldn't be started. Open it yourself from the Start menu.", error);
+    }
+
+    [SupportedOSPlatform("windows")]
+    static bool OpenInWindows(string name, string? arguments)
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true)!)!;
+        foreach (var app in shell.NameSpace("shell:AppsFolder").Items())
+        {
+            if (!string.Equals((string)app.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+            // Only the program itself can be told what to do; its Start menu entry just opens it.
+            var exe = arguments is null ? null : app.ExtendedProperty("System.Link.TargetParsingPath") as string;
+            using var p = File.Exists(exe)
+                ? Process.Start(new ProcessStartInfo(exe!, arguments!) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) })
+                : Process.Start(new ProcessStartInfo("explorer.exe", $"\"shell:AppsFolder\\{(string)app.Path}\""));
+            return true;
+        }
+        return false;
     }
 }
 
