@@ -1,8 +1,8 @@
 // In-game tests for Parkour Through the Worlds (a real Minecraft client runs them).
 //   ./gradlew runClientGameTest                       bot plays the whole course + feature checks
 //   ./gradlew runClientGameTest -Plab                 bot tries every jump type (run `python3 ../src/generate.py --lab` first)
-//   ./gradlew runClientGameTest -Pmakeworld=../release/parkour-through-the-worlds-world-2.0.0.zip
-//   ./gradlew runClientGameTest -Pverifyworld=../release/parkour-through-the-worlds-world-2.0.0.zip
+//   ./gradlew runClientGameTest -Pmakeworld=../release/parkour-through-the-worlds-world-3.0.0.zip
+//   ./gradlew runClientGameTest -Pverifyworld=../release/parkour-through-the-worlds-world-3.0.0.zip
 // Add -Pmc=26.4.1 (or another 26.x) to play it on that Minecraft version.
 // Run `python3 ../src/generate.py` first. Needs a display (on Linux without one: xvfb-run -a ./gradlew ...).
 plugins {
@@ -30,7 +30,7 @@ def abs = { p -> p ? file(p).absolutePath : '' }
 afterEvaluate {
 	loom.runs.named("clientGameTest").configure {
 		def lab = project.hasProperty('lab')
-		vmArg "-Dpktest.zip=${abs(project.findProperty('zip') ?: (lab ? 'build/lab/lab-datapack.zip' : '../release/parkour-through-the-worlds-datapack-2.0.0.zip'))}"
+		vmArg "-Dpktest.zip=${abs(project.findProperty('zip') ?: (lab ? 'build/lab/lab-datapack.zip' : '../release/parkour-through-the-worlds-datapack-3.0.0.zip'))}"
 		vmArg "-Dpktest.path=${abs(project.findProperty('coursepath') ?: (lab ? 'build/lab/lab-path.json' : '../src/path.json'))}"
 		vmArg "-Dpktest.lab=${lab}"
 		vmArg "-Dpktest.shots=${project.hasProperty('shots')}"

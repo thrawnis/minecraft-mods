@@ -1,5 +1,5 @@
 # Publishes the ready-made Parkour Through the Worlds world (already built and kept in the
-# repo) as a GitHub Release, only when its release files change, or on demand.
+# repo) as a GitHub Release and deletes the older ones, only when its release files change, or on demand.
 name: publish-parkour
 
 on:
@@ -40,7 +40,7 @@ jobs:
             exit 0
           fi
           cat > notes.md <<NOTES
-          Ready-made **Parkour Through the Worlds** world for Minecraft Java **26.1**, with the course and datapack already in it.
+          Ready-made **Parkour Through the Worlds** world for Minecraft Java, any **26.x**, with the course and datapack already in it.
 
           **Install:** download \`parkour-through-the-worlds-world-${VERSION}.zip\`, unzip it, and move the **Parkour Through the Worlds** folder into your Minecraft \`saves\` folder.
 
@@ -48,3 +48,12 @@ jobs:
           NOTES
           sed -i 's/^          //' notes.md
           gh release create "$TAG" "$WORLD" "$PACK" --title "Parkour Through the Worlds ${VERSION}" --notes-file notes.md
+
+      - name: Delete older releases
+        run: |
+          VERSION=$(python3 -c "import re,sys;print(re.search(r'^VERSION = \"(.+)\"', open(sys.argv[1]).read(), re.M).group(1))" "$P/src/generate.py")
+          PREFIX="parkour-through-the-worlds-world-v"
+          gh release view "$PREFIX$VERSION" >/dev/null
+          gh release list --limit 200 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [[ "$tag" == "$PREFIX"* && "$tag" != "$PREFIX$VERSION" ]]; then gh release delete "$tag" --yes --cleanup-tag; fi
+          done

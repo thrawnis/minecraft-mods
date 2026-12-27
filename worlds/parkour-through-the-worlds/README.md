@@ -1,21 +1,21 @@
 # Parkour Through the Worlds
 
-A huge sky-high parkour course through **24 themed worlds**, from the Plains to The End. It starts with easy hops onto wide platforms, and gets harder slowly and steadily, jump by jump, until the last worlds have expert jumps.
+A huge sky-high parkour course through **24 themed worlds**, from the Plains to The End. It starts with easy hops onto wide platforms, but gets harder quickly: medium by the fourth world, hard by the halfway point, and expert jumps for the last third or so.
 
 | Worlds | Difficulty | Jumps you'll meet |
 |---|---|---|
-| Plains, Flower Forest, Cherry Grove, Savanna | Easy | 1–2 block hops onto platforms, small step-ups, single blocks |
-| Desert, Badlands, Jungle, Swamp, Mushroom Island | Easy to medium | 3-block sprint jumps, vines, runways, sideways jumps |
-| Ocean, Snowy Taiga, Ice Spikes, Mountain Peaks, Lush Caves | Medium | Ladders, fence posts, blue-ice runways, 4-block drops |
-| Dripstone Caves, Mineshaft, Deep Dark, Stronghold, Nether Wastes | Hard | Thin rods, a low ceiling over your head (head-hitter), long drops at an angle |
-| Crimson Forest, Warped Forest, Basalt Deltas, Bastion, The End | Expert | 3-up-1 jumps, long jumps down onto posts, 3-block rod jumps, rods one block up, jumps around walls (neo) |
+| Plains, Flower Forest, Cherry Grove | Easy | 1–2 block hops onto platforms, small step-ups, vines, first single blocks |
+| Savanna, Desert, Badlands, Jungle | Medium | 3-block sprint jumps, ladders, fence posts, blue-ice runways, sideways jumps |
+| Swamp, Mushroom Island, Ocean | Medium to hard | Thin rods, 4-block drops, a low ceiling over your head (head-hitter) |
+| Snowy Taiga, Ice Spikes, Mountain Peaks, Lush Caves, Dripstone Caves | Hard | Rods further out, long drops at an angle, 3-up-1 jumps |
+| Mineshaft, Deep Dark, Stronghold, Nether Wastes, Crimson Forest, Warped Forest, Basalt Deltas, Bastion, The End | Expert | Long jumps down onto posts, 3-block rod jumps, rods one block up, jumps around walls (neo) |
 
-Nearly **1,000 jumps and 43 checkpoints**. Expect several hours, so play it over a few sessions. Your checkpoint is saved, so you can leave and come back.
+About **500 jumps and 28 checkpoints**. Expect a few hours, more if expert jumps are new to you. Your checkpoint is saved, so you can leave and come back.
 
 **Scenery:** every world has its own floating islands beside and below the course (trees, flower fields, cherry groves, cacti, mesas, giant mushrooms, ice spikes, glow berries and stalactites hanging under cave islands, fungus forests and bastion ruins in the Nether, chorus plants in The End), and each new world starts at a gateway arch.
 
 **Features:**
-- **Checkpoints:** a pad every 16 jumps or so. Fall and you're put back on your last checkpoint, not the start.
+- **Checkpoints:** a pad every 12 jumps or so. Fall and you're put back on your last checkpoint, not the start.
 - **Timer and fall counter:** shown above your hotbar while you run. The timer starts when you leave the start platform.
 - **Best times leaderboard:** shown on the right of the screen, with everyone's best time, fastest first.
 - **Finish rewards:** fireworks, a "Finished!" title, and a **Parkour Champion** trophy the first time you finish.
@@ -30,7 +30,7 @@ Nearly **1,000 jumps and 43 checkpoints**. Expect several hours, so play it over
 | **Type** | Map: a ready-made world, plus a datapack to add the course to any world |
 | **Minecraft version** | Java Edition, any 26.x |
 | **Mod loader** | None needed |
-| **Version** | 2.0.0 |
+| **Version** | 3.0.0 |
 | **Players** | 1 or more (singleplayer, LAN or server) |
 
 ## Dependencies
@@ -43,7 +43,7 @@ There are two ways to get it. Use **one**.
 
 ### Option A: Ready-made world (recommended)
 
-1. Download `parkour-through-the-worlds-world-2.0.0.zip`: on this repository's GitHub page, click **Releases** (right-hand side) and open **parkour-through-the-worlds-world-v2.0.0**. (The same file is also in this folder at `release/parkour-through-the-worlds-world-2.0.0.zip`.)
+1. Download `parkour-through-the-worlds-world-3.0.0.zip`: on this repository's GitHub page, click **Releases** (right-hand side) and open **parkour-through-the-worlds-world-v3.0.0**. (The same file is also in this folder at `release/parkour-through-the-worlds-world-3.0.0.zip`.)
 2. **Unzip it.** You get a folder called **Parkour Through the Worlds**.
 3. Move that folder into your Minecraft `saves` folder:
    - **Windows:** press **Win + R**, type `%APPDATA%\.minecraft\saves`, press Enter.
@@ -61,7 +61,7 @@ The world is already set up for parkour:
 ### Option B: Datapack (add the course to any world)
 
 1. **Make a backup** of the world first. The course replaces whatever is in the sky where it's built.
-2. With the world closed, copy `release/parkour-through-the-worlds-datapack-2.0.0.zip` (don't unzip it) into that world's `datapacks` folder:
+2. With the world closed, copy `release/parkour-through-the-worlds-datapack-3.0.0.zip` (don't unzip it) into that world's `datapacks` folder:
    `<saves folder>/<your world>/datapacks/`
    (Saves folder: `%APPDATA%\.minecraft\saves` on Windows, `~/Library/Application Support/minecraft/saves` on macOS, `~/.minecraft/saves` on Linux.)
 3. Open the world. Cheats must be on (the world was created with **Allow Commands**, or you used **Esc → Open to LAN → Allow Commands: ON**).
@@ -69,7 +69,7 @@ The world is already set up for parkour:
    ```
    /function ptw:build
    ```
-   The course is built **around height 200 (from about 130 to 236), above you**. It covers an area of about 200 × 850 blocks, to the east and a long way south. It's built one section at a time, which takes a minute or so; chat says when it's ready and you're teleported to the start.
+   The course is built **around height 200 (from about 155 to 236), above you**. It covers an area of about 200 × 490 blocks, to the east and a long way south. It's built one section at a time, which takes a minute or so; chat says when it's ready and you're teleported to the start.
 5. Optional: switch to adventure mode with `/gamemode adventure`, so you can't break the course by accident.
 
 Build the course only once per world. Running `/function ptw:build` again rebuilds it at your new position, but the old one stays where it was.
@@ -79,7 +79,7 @@ Build the course only once per world. Running `/function ptw:build` again rebuil
 **Starting a run:**
 1. You start on a grey platform with a gold edge. Two items are in your hotbar: **Back to checkpoint** (slot 8, a compass) and **Restart course** (slot 9, a clock).
 2. Run east (the way you're facing) and jump onto the first block. The timer starts as soon as you leave the platform.
-3. Above your hotbar you'll see your **Time**, **Falls** and **Checkpoint** (for example 3/43).
+3. Above your hotbar you'll see your **Time**, **Falls** and **Checkpoint** (for example 3/28).
 
 **Playing:**
 - **Checkpoints** are the larger square pads with lantern posts at the corners and an emerald block in the middle. Step on one to save your progress. Where a new world starts, the checkpoint has a gateway arch and its sign names the world.
@@ -127,10 +127,10 @@ If you lose the items, use **Restart course** in chat instead: type `/trigger pt
 ## How it was tested
 
 The course and datapack were tested in a real 26.1 game by a bot that played the whole course using only movement keys: forward, sprint, back and jump, plus turning to face the next block.
-- **Every jump:** the bot made all 984 jumps in one run, in 18:05.9 of game time. 931 went first time; 47 needed another go (it's put back a few steps and tries again, as you would after a fall). Most of those were the two hardest kinds: 3-up-1 jumps and 1-block neo jumps.
+- **Every jump:** the bot made all 502 jumps in one run, in 10:33.6 of game time. 468 went first time; 34 needed more goes (it's put back a few steps and tries again, as you would after a fall): 1-block neo jumps and 3-up-1 jumps.
 - **Every jump type, on its own:** before that, a test course tried each jump type three ways (from a platform, straight after another jump, and off a runway) to find out which approach each one needs.
 - **Jumps it couldn't prove were left out:** flat 4-block gaps, flat 3-block jumps onto fence posts, 3-block neo jumps and 3-block diagonal jumps one block up were too close to the limit for the bot to make reliably, so they aren't in the course. Every jump in the course has been made in-game.
-- **Features checked in the same run:** the hotbar items, all 43 checkpoints, falling back to a checkpoint, the timer, the finish (title, best time, leaderboard, trophy) and the Restart item.
+- **Features checked in the same run:** the hotbar items, all 28 checkpoints, falling back to a checkpoint, the timer, the finish (title, best time, leaderboard, trophy) and the Restart item.
 - **Scenery:** screenshots of each world's gateway, to check the islands and arches; the course is checked when it's generated so no scenery is in the way of a jump or above a landing.
 - **The ready-made world zip:** opened again as a fresh world. It starts at the course in adventure mode with the items, the whole course is built, and leaving the start platform starts the timer.
 
@@ -145,7 +145,7 @@ cd worlds/parkour-through-the-worlds
 python3 src/generate.py
 ```
 
-This rebuilds `release/parkour-through-the-worlds-datapack-2.0.0.zip` and `src/path.json`, the course path the bot follows. The course is generated from a fixed seed, so it comes out the same every time. What's where in `src/generate.py`:
+This rebuilds `release/parkour-through-the-worlds-datapack-3.0.0.zip` and `src/path.json`, the course path the bot follows. The course is generated from a fixed seed, so it comes out the same every time. What's where in `src/generate.py`:
 - `JUMPS`: the jump catalogue. Each jump type has a difficulty from 0 to 1, a gap, height change, sideways step and landing.
 - `DIFFICULTY`: the difficulty curve. Each jump is picked from the catalogue near the curve's value at that point.
 - `ZONES`: the 24 worlds' blocks. `SCENES`: their scenery.
@@ -158,14 +158,18 @@ cd worlds/parkour-through-the-worlds/test
 ./gradlew runClientGameTest                                                              # bot plays the course
 ./gradlew runClientGameTest -Plab              # bot tries every jump type (run `python3 ../src/generate.py --lab` first)
 ./gradlew runClientGameTest -Pshots            # screenshots of each world's gateway and scenery
-./gradlew runClientGameTest -Pmakeworld=../release/parkour-through-the-worlds-world-2.0.0.zip    # rebuild the world zip
-./gradlew runClientGameTest -Pverifyworld=../release/parkour-through-the-worlds-world-2.0.0.zip  # open it and check it
+./gradlew runClientGameTest -Pmakeworld=../release/parkour-through-the-worlds-world-3.0.0.zip    # rebuild the world zip
+./gradlew runClientGameTest -Pverifyworld=../release/parkour-through-the-worlds-world-3.0.0.zip  # open it and check it
 ```
 
 On Linux without a screen, put `xvfb-run -a` in front.
 
 ## Changelog
 
+- **3.0.0**: Half the size, and harder sooner.
+  - **About 500 jumps** (was nearly 1,000) with 28 checkpoints, still through all 24 worlds.
+  - **Difficulty rises much faster:** medium by the fourth world and hard by the middle.
+  - Checkpoints are closer together: every 12 jumps or so (was 16).
 - **2.0.0**: A whole new, much bigger course.
   - **24 worlds and nearly 1,000 jumps** (was 8 and about 100), with 43 checkpoints.
   - **Difficulty rises slowly and steadily:** every jump comes from a rated catalogue, following a smooth curve from easy platform hops to expert jumps (3-up-1, neo jumps round walls, long post and rod jumps, rods one block up).

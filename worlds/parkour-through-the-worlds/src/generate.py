@@ -1,9 +1,9 @@
 """Generate the Parkour Through the Worlds datapack (and the path file the bot test uses).
 
-The course is about 800 jumps through 24 themed zones. Each jump is picked from the jump
+The course is about 490 jumps through 24 themed zones. Each jump is picked from the jump
 catalogue below (JUMPS), which rates every jump type from 0 (a hop onto a wide platform) to
 1 (expert: 4-block gaps, 3-up-1 jumps, jumps around walls, head-hitters). The difficulty of
-jump i follows DIFFICULTY(i), which rises slowly and smoothly from start to finish.
+jump i follows DIFFICULTY(i), which rises quickly and smoothly from start to finish.
 
 The course snakes back and forth in long rows, with a checkpoint every CP_EVERY jumps.
 
@@ -17,7 +17,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 NS = "ptw"
 DATA_FORMAT = 101  # data pack format of Minecraft 26.1
 BUILD_Y = 200      # the course floats at this height in any world
@@ -30,8 +30,8 @@ DIRS = {"E": (1, 0), "S": (0, 1), "W": (-1, 0), "N": (0, -1)}
 YAW = {"E": -90, "S": 0, "W": 90, "N": 180}
 FACING = {(1, 0): "east", (-1, 0): "west", (0, 1): "south", (0, -1): "north"}
 
-TOTAL_JUMPS = 700  # plus the run-ups the hard jumps need: about 900 jumps in all
-CP_EVERY = 16       # a checkpoint pad after every 16 jumps
+TOTAL_JUMPS = 340  # plus the run-ups the hard jumps need: about 490 jumps in all
+CP_EVERY = 12       # a checkpoint pad after every 12 jumps
 CP_SIZE = 5         # checkpoint pads are 5x5
 LOBBY = 7           # start platform is 7x7
 ROW = 150           # the course runs in rows this long (east, then west, ...)
@@ -40,9 +40,9 @@ Y_BAND = (-24, 30)  # the course stays within this height range of the start
 
 
 def DIFFICULTY(i, n):
-    """Target difficulty (0..1) of jump i of n: rises slowly, steepest near the end."""
+    """Target difficulty (0..1) of jump i of n: rises quickly from the start, then steadily."""
     x = i / max(1, n - 1)
-    return min(1.0, 0.02 + 0.98 * x ** 1.35)
+    return min(1.0, 0.02 + 0.98 * x ** 0.8)
 
 
 # --- Zones: name, then blocks: b = main jump block, alt = second jump block, pad = platforms
