@@ -1,0 +1,10 @@
+{
+	"schemaVersion": 1,
+	"id": "goldenhunger-test",
+	"version": "1.0.0",
+	"name": "Golden Hunger tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": ["mods.goldenhunger.test.GoldenHungerClientGameTest"]
+	}
+}

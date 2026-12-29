@@ -1,0 +1,17 @@
+{
+	"schemaVersion": 1,
+	"id": "goldenhunger",
+	"version": "${version}",
+	"name": "Golden Hunger",
+	"description": "Eat something filling, like a golden apple, and a golden outline on your hunger bar shows the extra food (saturation) you have.",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["mods.goldenhunger.GoldenHunger"]
+	},
+	"depends": {
+		"fabricloader": ">=${loader}",
+		"minecraft": ">=26.1 <27-",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
