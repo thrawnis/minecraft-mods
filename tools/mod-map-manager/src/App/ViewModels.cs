@@ -186,6 +186,7 @@ public sealed partial class MainVm : ObservableObject
     /// <summary>The "On this PC" filter.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowModsHelp), nameof(NoProblems))] bool _onlyHere;
     [ObservableProperty] bool _notify;
+    [ObservableProperty] bool _autoUpdate;
     [ObservableProperty] string? _message;
     [ObservableProperty] bool _messageIsError;
     [ObservableProperty] bool _canUndo;
@@ -233,6 +234,7 @@ public sealed partial class MainVm : ObservableObject
         _github = new GitHubCatalog(_s.Http, Path.Combine(_s.DataDir, "catalog.json"));
         _manager = new Manager(_s.Http, new BackupStore(Path.Combine(_s.DataDir, "Backups")), _s.Watcher);
         _notify = _settings.CheckAtStartup;
+        _autoUpdate = _settings.AutoUpdate;
     }
 
     /// <summary>The same for a file that was turned on or off meanwhile.</summary>
@@ -247,6 +249,7 @@ public sealed partial class MainVm : ObservableObject
     {
         FindFolders();
         SelfUpdate.CleanUp(_s.ExePath);
+        string? recovered = null, updated = null;
         await Run("Starting", async (_, _) =>
         {
             var undone = await Task.Run(() =>
@@ -254,14 +257,20 @@ public sealed partial class MainVm : ObservableObject
                 foreach (var f in Folders) if (!_s.Watcher.GameRunning(f)) Manager.CleanStaging(f);
                 return Folders.Any(_s.Watcher.GameRunning) ? [] : _manager.Backups.Recover();
             });
-            return undone.Count == 0 ? null : $"The app was interrupted last time, so this was put back as it was: {string.Join(", ", undone)}.";
+            if (undone.Count > 0) recovered = $"The app was interrupted last time, so this was put back as it was: {string.Join(", ", undone)}.";
+            return null;
         }, refresh: false);
+        // Otherwise the new version didn't take: keep the note, so it isn't tried again and again.
+        if (_settings.UpdatedTo == _s.AppVersion) { updated = $"This app was updated to version {_s.AppVersion}."; _settings.UpdatedTo = null; }
         Save();
         if (_settings.CheckAtStartup) Quietly(() => _s.SetStartup(true)); // the .exe may have been moved
         Catalog = _github.Cached(_s.GitHubUser);
         await Rescan();
-        await CheckGitHub();
+        await ReadGitHub();
+        // Said after the check, which starts with an empty message.
+        foreach (var text in new[] { recovered, updated }) if (text is not null) AddResult(text, MessageIsError && Message is not null);
         if (_firstStart) AddResult("Welcome! When Windows starts, the app checks whether there's something new. You can turn that off in Settings.", MessageIsError && Message is not null);
+        await AutoUpdateApp();
     }
 
     void Quietly(Action a) { try { a(); } catch (Exception e) { _s.Log(e); } }
@@ -277,7 +286,12 @@ public sealed partial class MainVm : ObservableObject
     }
 
     [RelayCommand]
-    Task CheckGitHub() => Run("Checking GitHub", async (_, ct) =>
+    async Task CheckGitHub()
+    {
+        if (await ReadGitHub()) await AutoUpdateApp();
+    }
+
+    Task<bool> ReadGitHub() => Run("Checking GitHub", async (_, ct) =>
     {
         Catalog = await _github.FetchAsync(_s.GitHubUser, ct);
         AfterCatalog();
@@ -432,6 +446,13 @@ public sealed partial class MainVm : ObservableObject
         _settings.CheckAtStartup = value;
         Save();
         Quietly(() => _s.SetStartup(value));
+    }
+
+    partial void OnAutoUpdateChanged(bool value)
+    {
+        _settings.AutoUpdate = value;
+        Save();
+        if (value) _ = AutoUpdateApp();
     }
 
     [RelayCommand] void Go(Page page) => Page = page;
@@ -614,9 +635,36 @@ public sealed partial class MainVm : ObservableObject
     {
         if (Catalog?.App is not { } release) return;
         var done = Run("Updating the app", async (p, ct) => { await SelfUpdate.ApplyAsync(_s.Http, release, _s.ExePath, p, ct); return null; }, refresh: false, keys: "app");
-        if (!await done) return;
+        if (await done) await StartNewVersion(release);
+    }
+
+    async Task StartNewVersion(AppRelease release)
+    {
         if (Busy) await _drained.Task; // finish what was asked for meanwhile, then start again
+        _settings.UpdatedTo = release.Version;
+        Save();
         _s.Restart();
+    }
+
+    /// <summary>The newer version to install without asking, if there is one. Only a download that can be checked is used.</summary>
+    AppRelease? AutomaticUpdate => _settings.AutoUpdate && SelfUpdate.IsNewer(Catalog?.App, _s.AppVersion) && Catalog!.App!.Sha256 is not null
+        && Catalog.App.Version != _settings.UpdatedTo ? Catalog.App : null;
+
+    /// <summary>Updates the app by itself. When that doesn't work, "Update the app" stays at the top, and the next start tries again.</summary>
+    async Task AutoUpdateApp()
+    {
+        if (AutomaticUpdate is not { } release) return;
+        var said = Message;
+        var bad = MessageIsError;
+        var replaced = false;
+        await Run($"Updating this app to version {release.Version}", async (p, ct) =>
+        {
+            try { await SelfUpdate.ApplyAsync(_s.Http, release, _s.ExePath, p, ct); replaced = true; }
+            catch (Exception e) when (!ct.IsCancellationRequested) { _s.Log(e); }
+            return null;
+        }, refresh: false, keys: "app");
+        if (replaced) await StartNewVersion(release);
+        else if (said is not null && Message is null) Say(said, bad);
     }
 
     // ---- Notifications ----
@@ -642,7 +690,15 @@ public sealed partial class MainVm : ObservableObject
         var news = new List<string>();
         if (updates.Count > 0) news.Add($"{(updates.Count == 1 ? "Update" : "Updates")}: {string.Join(", ", updates)}");
         if (added.Count > 0) news.Add($"New: {string.Join(", ", added)}");
-        if (SelfUpdate.IsNewer(Catalog.App, _s.AppVersion)) news.Add($"A new version of this app ({Catalog.App!.Version})");
+        if (AutomaticUpdate is { } release)
+            try
+            {
+                await SelfUpdate.ApplyAsync(_s.Http, release, _s.ExePath, null, CancellationToken.None);
+                _settings.UpdatedTo = release.Version;
+                Save();
+            }
+            catch (Exception e) { _s.Log(e); }
+        if (SelfUpdate.IsNewer(Catalog.App, _s.AppVersion) && Catalog.App!.Version != _settings.UpdatedTo) news.Add($"A new version of this app ({Catalog.App!.Version})");
         var text = string.Join("\n", news);
         if (text is "" || text == _settings.LastNotified) return null;
         _settings.LastNotified = text;

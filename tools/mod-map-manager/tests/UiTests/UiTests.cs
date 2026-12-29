@@ -135,7 +135,7 @@ public class UiTests
     }
 
     /// <summary>A GitHub profile with one mod, one resource pack in two styles and one world.</summary>
-    static void Publish(Pc pc, string version, string? app = null)
+    static void Publish(Pc pc, string version, string? app = null, string appHash = "ab")
     {
         const string api = "https://api.github.com";
         pc.Web.Text($"{api}/users/someone/repos?per_page=100&page=1", $$"""[{"name":"minecraft-stuff","full_name":"{{Pc.Repo}}","fork":false,"pushed_at":"{{version}}","description":"Minecraft"}]""");
@@ -152,7 +152,7 @@ public class UiTests
         pc.Web.Text($"{api}/repos/{Pc.Repo}/git/trees/HEAD?recursive=1", "{\"tree\":[" + string.Join(",", files.Select(f =>
             $$"""{"path":"{{f.Path}}","type":"blob","sha":"{{Hash.Git(new MemoryStream(f.Data), f.Data.Length).Result}}","size":{{f.Data.Length}}}""")) + "]}");
         pc.Web.Text($"{api}/repos/{Pc.Repo}/releases?per_page=100", app is null ? "[]" :
-            $$"""[{"tag_name":"mod-map-manager-v{{app}}","draft":false,"prerelease":false,"assets":[{"name":"ModMapManager-{{app}}.exe","browser_download_url":"https://r/x","size":3,"digest":"sha256:ab"}]}]""");
+            $$"""[{"tag_name":"mod-map-manager-v{{app}}","draft":false,"prerelease":false,"assets":[{"name":"ModMapManager-{{app}}.exe","browser_download_url":"https://r/x","size":3,"digest":"sha256:{{appHash}}"}]}]""");
     }
 
     static async Task<Driver> SignedIn(Services s)
@@ -219,7 +219,8 @@ public class UiTests
         await d.Click("Yes, delete", copy.Title);
         Assert.DoesNotContain(d.Vm.BackupList, b => b.Title == copy.Title);
         await d.Click("Settings");
-        await d.Click(d.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.IsEffectivelyVisible));
+        await d.Click(d.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.IsEffectivelyVisible && ((string)c.Content!).StartsWith("Tell me")));
+        d.Shot("settings");
         Assert.Equal("startup False", opened[^1]);
         d.Window.Close();
 
@@ -282,6 +283,84 @@ public class UiTests
         await d.Click("Install", "Maze");
         Assert.True(d.Sees("Minecraft is running. Close it first"));
         Assert.False(Directory.Exists(pc.Game.Saves));
+        d.Window.Close();
+    });
+
+    [Fact]
+    public Task Updates_itself_and_starts_again() => Run(async () =>
+    {
+        using var pc = new Pc();
+        var exe = Path.Combine(pc.Root, "app.exe");
+        File.WriteAllText(exe, "old");
+        pc.Web.Pages["https://r/x"] = (HttpStatusCode.OK, "new"u8.ToArray());
+        var hash = System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("new"u8));
+        var restarts = 0;
+        Services App(string version) { var s = For(pc, version: version); s.Restart = () => restarts++; return s; }
+
+        // A damaged download is never used; the button stays.
+        Publish(pc, "1.0.0", app: "2.0.0", appHash: new string('0', 64));
+        var d = await Open(App("1.0.0"));
+        Assert.Equal((0, "old"), (restarts, File.ReadAllText(exe)));
+        Assert.True(d.Button("Update the app").IsEffectivelyEnabled);
+        Assert.True(d.Sees("Welcome!"));
+
+        // Turned off: nothing happens by itself. Turned on again: it does it straight away.
+        d.Vm.AutoUpdate = false;
+        Publish(pc, "1.0.0", app: "2.0.0", appHash: hash);
+        await d.Click("Check again");
+        Assert.Equal((0, "old"), (restarts, File.ReadAllText(exe)));
+        await d.Click("Settings");
+        await d.Click(d.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.IsEffectivelyVisible && ((string)c.Content!).StartsWith("Update this app")));
+        await d.Until(() => restarts == 1);
+        Assert.Equal("new", File.ReadAllText(exe));
+        d.Window.Close();
+
+        // A new version that turns out to be the old one isn't installed over and over.
+        d = await Open(App("1.0.0"));
+        Assert.Equal(1, restarts);
+        Assert.True(d.Button("Update the app").IsEffectivelyEnabled);
+        d.Window.Close();
+
+        // The new version says so once.
+        d = await Open(App("2.0.0"));
+        Assert.True(d.Sees("This app was updated to version 2.0.0."));
+        Assert.False(File.Exists(exe + ".old"));
+        d.Shot("updated");
+        d.Window.Close();
+        d = await Open(App("2.0.0"));
+        Assert.False(d.Sees("This app was updated"));
+        d.Window.Close();
+        Assert.Equal(1, restarts);
+
+        // When Windows starts it's done quietly, and there's nothing left to tell.
+        File.WriteAllText(exe, "old");
+        Assert.Null(await new MainVm(App("1.0.0")).NewsAsync());
+        Assert.Equal((1, "new"), (restarts, File.ReadAllText(exe)));
+        d = await Open(App("2.0.0"));
+        Assert.True(d.Sees("This app was updated to version 2.0.0."));
+        d.Window.Close();
+    });
+
+    [Fact]
+    public Task Updating_itself_waits_for_the_queue() => Run(async () =>
+    {
+        using var pc = new Pc();
+        var exe = Path.Combine(pc.Root, "app.exe");
+        File.WriteAllText(exe, "old");
+        pc.Web.Pages["https://r/x"] = (HttpStatusCode.OK, "new"u8.ToArray());
+        Publish(pc, "1.0.0");
+        var web = new SlowWeb(pc.Web, "r/x");
+        var s = For(pc, http: new HttpClient(web));
+        string? modsAtRestart = null;
+        s.Restart = () => modsAtRestart = Mods(pc);
+        var d = await Open(s);
+        Publish(pc, "1.0.0", app: "2.0.0", appHash: System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("new"u8)));
+        d.Press("Check again");
+        await d.Until(() => d.Sees("Updating this app to version 2.0.0"));
+        d.Press("Install", "Forever Flying");
+        web.Go.SetResult();
+        await d.Until(() => modsAtRestart is not null);
+        Assert.Contains("forever-flying", modsAtRestart);
         d.Window.Close();
     });
 

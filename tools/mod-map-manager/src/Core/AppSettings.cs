@@ -10,6 +10,10 @@ public sealed class AppSettings
     public bool CheckAtStartup { get; set; }
     /// <summary>What the last notification was about, so the same news isn't shown twice.</summary>
     public string? LastNotified { get; set; }
+    /// <summary>Replace this app with a newer version without asking.</summary>
+    public bool AutoUpdate { get; set; } = true;
+    /// <summary>The version the app was just replaced with: said once at the next start.</summary>
+    public string? UpdatedTo { get; set; }
 }
 
 /// <summary>Replaces the running .exe with a newer one: Windows allows renaming a running program, not overwriting it.</summary>

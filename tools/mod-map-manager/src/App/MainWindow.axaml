@@ -244,6 +244,8 @@
         <!-- Settings -->
         <ScrollViewer IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Settings}">
           <StackPanel Margin="20,0,20,20" MaxWidth="620" HorizontalAlignment="Left" IsEnabled="{Binding Idle}">
+            <TextBlock Classes="h2" Text="This app" />
+            <CheckBox IsChecked="{Binding AutoUpdate}" Content="Update this app by itself when there's a new version" />
             <TextBlock Classes="h2" Text="Notifications" />
             <CheckBox IsChecked="{Binding Notify}" Content="Tell me when there's something new (checks when Windows starts)" />
             <TextBlock Classes="h2" Text="Minecraft folders" />

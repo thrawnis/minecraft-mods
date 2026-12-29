@@ -55,6 +55,12 @@ jobs:
       - name: Operate the finished .exe
         run: ./tests/smoke-windows.ps1 -Exe (Get-Item dist/*.exe).FullName -Catalog "${{ runner.temp }}\catalog.json" -Shots "${{ runner.temp }}\shots"
 
+      - name: Let an old version update itself
+        run: |
+          dotnet publish src/App -c Release -r win-x64 -p:Version=0.0.1 -o "${{ runner.temp }}\old"
+          if ($LASTEXITCODE) { exit 1 }
+          ./tests/smoke-update.ps1 -Exe "${{ runner.temp }}\old\ModMapManager.exe" -Catalog "${{ runner.temp }}\catalog.json"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

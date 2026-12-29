@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.5.0 |
+| **App version** | 1.6.0 |
 
 ## Dependencies
 
@@ -22,7 +22,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.5.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.6.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
@@ -35,7 +35,7 @@ Mods (green) and resource packs (purple) are on the left, maps and worlds (blue)
 |---|---|
 | **Mods & maps** | Everything on your GitHub and everything installed, in one place. Choose **On this PC** at the top to see only what's installed. |
 | **Backups** | Every change, with **Undo** or **Restore**. |
-| **Settings** | Notifications and Minecraft folders. |
+| **Settings** | Updating this app by itself, notifications and Minecraft folders. |
 
 On **Mods & maps**, each card has the buttons that fit:
 
@@ -58,6 +58,17 @@ If something is wrong that could keep your mods or Minecraft from working, **Pla
 **To try it:** install any mod, press **Play** at the top right, choose the **Fabric** entry in the Minecraft Launcher, and press Play there.
 
 ![With the On this PC filter](docs/on-this-pc.png)
+
+### Updating the app
+
+The app keeps itself up to date. When you open it, press **Check again** or start Windows (with notifications on), it looks for a new version, downloads it, checks it, and replaces itself. If its window is open, it finishes what's in the queue first, then closes and opens again.
+
+- Your settings, backups, mods and worlds stay as they are.
+- The file keeps its name, so shortcuts still work. `ModMapManager-1.6.0.exe` can therefore hold a newer version; **Settings** shows the real one at the bottom.
+- If it doesn't work, for example without internet, the version you have keeps working and **Update the app** appears at the top.
+- To decide yourself, untick **Update this app by itself** in **Settings**.
+
+This is only about the app. Your mods and resource packs are updated when you press **Update** or **Update all**.
 
 ### If you don't see your mods in the game
 
@@ -108,11 +119,12 @@ dotnet publish src/App -c Release -r win-x64 -o out
 ```
 
 - `src/Core`: everything that touches files and the internet. `src/App`: the windows.
-- `tests/CoreTests` and `tests/UiTests` use a pretend PC in a temporary folder; the second one clicks through the real windows. `tests/smoke-windows.ps1` operates the finished `.exe` on the build machine.
+- `tests/CoreTests` and `tests/UiTests` use a pretend PC in a temporary folder; the second one clicks through the real windows. `tests/smoke-windows.ps1` operates the finished `.exe` on the build machine, and `tests/smoke-update.ps1` lets an old version update itself there.
 - To release a new version, change `Version` in `Directory.Build.props` and this README, and push to `main`. The workflow tests, builds and publishes it, and deletes the older release.
 
 ## Changelog
 
+- **1.6.0** — The app updates itself. You can turn that off in Settings.
 - **1.5.0** — **Play** warns when there are problems. Finds mods that need another version of a mod, and mods that can't be used together. Tries again by itself when GitHub or Fabric is briefly too busy.
 - **1.4.0** — One page for everything, with an **On this PC** filter, instead of separate Get and On this PC pages.
 - **1.3.0** — **On this PC** says whether your mods were loaded the last time you played, and if not, why. Links on **On this PC** to the mods, resource packs and worlds folders. Results appear at the bottom, so the cards stay where they are.

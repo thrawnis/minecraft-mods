@@ -59,6 +59,7 @@ public sealed partial class MainVm
 
     async Task Work(Job first)
     {
+        var drained = _drained; // when the last job is done, whoever waited for it may start new work at once
         for (var job = first; job is not null;)
         {
             _current = job;
@@ -73,7 +74,7 @@ public sealed partial class MainVm
             job.Done.SetResult(ok);
             job = next;
         }
-        _drained.SetResult();
+        drained.SetResult();
     }
 
     /// <summary>Does one job with progress, and turns every failure into a plain message. The rest of the queue goes on.</summary>
