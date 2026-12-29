@@ -1,0 +1,11 @@
+{
+	"providers": [
+		{
+			"type": "bitmap",
+			"file": "pearlhighlighter:pearl.png",
+			"height": 16,
+			"ascent": 7,
+			"chars": ["o"]
+		}
+	]
+}

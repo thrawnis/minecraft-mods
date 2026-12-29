@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "mods.pearlhighlighter.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ThrownItemRenderStateMixin",
+		"ThrownItemRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
