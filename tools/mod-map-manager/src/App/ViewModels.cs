@@ -26,6 +26,8 @@ public sealed partial class CardVm : ObservableObject
     [ObservableProperty] Status _status;
     [ObservableProperty] string _button = "";
     [ObservableProperty] string _meta = "";
+    /// <summary>What it needs to work, and whether that's there.</summary>
+    [ObservableProperty] string _needs = "";
     [ObservableProperty] bool _canInstall;
     /// <summary>Hidden when the newest version is installed: there's nothing to do then.</summary>
     [ObservableProperty] bool _showButton;
@@ -63,6 +65,7 @@ public sealed partial class CardVm : ObservableObject
         var have = Items.Select(i => i.Item.Version).Distinct().ToList();
         var older = Kind != Kind.World && have.Count == 1 && have[0] != file.Version && have[0] is not "" ? $" (you have {have[0]})" : "";
         Meta = $"Version {file.Version}{older}  ·  {Text.Size(file.Size)}" + (Project.GameText is "" ? "" : "  ·  " + (Project.GameText.StartsWith("Any ") ? "Any Minecraft " + Project.GameText[4..] : "Minecraft " + Project.GameText));
+        Needs = _main.NeedsOf(Project, Items.Count > 0);
         Button = Status switch
         {
             Status.NotInstalled => "Install",
@@ -304,7 +307,35 @@ public sealed partial class MainVm : ObservableObject
         AppUpdate = SelfUpdate.IsNewer(Catalog?.App, _s.AppVersion) ? $"Version {Catalog!.App!.Version} of this app is available." : null;
     }
 
+    /// <summary>The repository with your projects, or your list of repositories when there are several.</summary>
+    [RelayCommand]
+    void OpenGitHub() => Open((Catalog?.Projects ?? []).Select(p => p.Repo).Distinct().ToList() is [var only] ? $"https://github.com/{only}" : $"https://github.com/{_s.GitHubUser}?tab=repositories");
+
     // ---- Showing things ----
+
+    bool _fabricReady;
+
+    /// <summary>For example "Needs Fabric ✓ and Fabric API  ·  added for you when you install".</summary>
+    internal string NeedsOf(Project project, bool here)
+    {
+        if (project.Needs is not { } needs) return "";
+        var note = project.NeedsNote is { } n ? "  ·  " + char.ToUpper(n[0]) + n[1..] : "";
+        if (needs.Count == 0) return "Needs only Minecraft" + note;
+        // Null: not something this app can look for.
+        bool? Have(string need) => Folder is null ? null : need switch
+        {
+            "Fabric" => _fabricReady,
+            "Fabric API" => Installed.Any(i => i.ModId == Manager.FabricApiId && i.Enabled),
+            _ => null,
+        };
+        var names = needs.Select(x => Have(x) == true ? x + " ✓" : x).ToList();
+        var text = "Needs " + (names.Count == 1 ? names[0] : string.Join(", ", names.SkipLast(1)) + " and " + names[^1]);
+        var missing = needs.Where(x => Have(x) == false).ToList();
+        var how = here || missing.Count == 0 ? ""
+            : missing.Contains("Fabric") && Folder!.LauncherRoot is null ? "  ·  Choose Fabric in your launcher first"
+            : "  ·  Added for you when you install";
+        return text + how + note;
+    }
 
     async Task Rescan()
     {
@@ -336,6 +367,7 @@ public sealed partial class MainVm : ObservableObject
         Fill(Problems, Folder is null ? [] : ProblemChecker.Check(_manager, Folder, Installed, Game, Catalog).Select(p => new ProblemVm(this, p)));
         (ModsHelp, ModsWarning) = AboutLastStart();
         if (PlayWarning is not null) PlayWarning = WhatIsWrong();
+        _fabricReady = Folder is not null && (Folder.LauncherRoot is { } root ? Game is not null && Fabric.IsReady(root, Game, []) : Folder.Loader is "fabric" or "quilt");
         ShowCards();
         var updates = AllUpdates();
         Updates = updates.Count;

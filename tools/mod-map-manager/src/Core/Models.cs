@@ -14,6 +14,10 @@ public sealed record Project(string Id, string Repo, Kind Kind, string Name, str
     /// <summary>Git hashes of datapacks shipped with this world, by version: tells an installed world's version.</summary>
     public IReadOnlyDictionary<string, string> DatapackShas { get; init; } = new Dictionary<string, string>();
     public string Version => Files[0].Version;
+    /// <summary>What it says it needs, such as "Fabric" and "Fabric API". Empty: only Minecraft. Null: it doesn't say.</summary>
+    public IReadOnlyList<string>? Needs { get; init; }
+    /// <summary>Something else to know about that, such as that a server needs it too.</summary>
+    public string? NeedsNote { get; init; }
 
     /// <summary>For a file that isn't made for one Minecraft version: does the project's text ("Any 26.x") include this one?</summary>
     public bool Covers(string game)

@@ -159,7 +159,7 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
             }
             var dir = folder.Key;
             var row = rows.GetValueOrDefault(dir);
-            Add(dir, kind, row?.Name ?? Title(slug), row?.Description ?? "", row?.Game, baseName, files, packs);
+            Add(dir, kind, row?.Name ?? Title(slug), row?.Description ?? "", row?.Game, baseName, files, packs, row?.Needs);
         }
         // Releases that don't belong to a folder: how most other repositories publish mods and maps.
         foreach (var g in assets.Where(a => !usedAssets.Contains(a.Url)).Select(a => (Asset: a, Name: ParseName(a.Name), Kind: GuessKind(a.Name)))
@@ -168,7 +168,7 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
                 g.Select(x => new CatalogFile(x.Asset.Name, x.Asset.Url, x.Asset.Size, x.Name!.Version, x.Name.Game, null, x.Asset.Sha256, null)).ToList(), []);
         return result;
 
-        void Add(string dir, Kind kind, string name, string description, string? game, string baseName, List<CatalogFile> files, Dictionary<string, string> packs)
+        void Add(string dir, Kind kind, string name, string description, string? game, string baseName, List<CatalogFile> files, Dictionary<string, string> packs, string? needs = null)
         {
             if (files.Count == 0) return;
             // Keep the newest version of each flavour (Minecraft version or variant).
@@ -176,7 +176,8 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
                 .OrderByDescending(f => Ver.TryParse(f.GameVersion)).ThenBy(f => f.Variant).ToList();
             var page = dir.StartsWith("releases/") ? $"https://github.com/{repo}/releases" : $"https://github.com/{repo}/tree/HEAD/{dir}#readme";
             var games = newest.Select(f => f.GameVersion).OfType<string>().Reverse().Distinct().ToList();
-            result.Add(new Project(repo + "/" + dir, repo, kind, name, description, game ?? string.Join(", ", games), page, baseName, newest) { DatapackShas = packs });
+            var (list, note) = ParseNeeds(needs);
+            result.Add(new Project(repo + "/" + dir, repo, kind, name, description, game ?? string.Join(", ", games), page, baseName, newest) { DatapackShas = packs, Needs = list, NeedsNote = note });
         }
     }
 
@@ -206,7 +207,17 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
 
     static string Title(string slug) => string.Join(' ', slug.Split('-', '_').Where(w => w.Length > 0).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
 
-    sealed record Row(string Name, string Description, string? Game);
+    /// <summary>"Fabric, Fabric API; a note" or "Nothing else".</summary>
+    static (List<string>? Needs, string? Note) ParseNeeds(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return (null, null);
+        var parts = text.Split(';', 2, StringSplitOptions.TrimEntries);
+        var needs = parts[0].StartsWith("Nothing", StringComparison.OrdinalIgnoreCase) || parts[0].Equals("None", StringComparison.OrdinalIgnoreCase) ? []
+            : parts[0].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        return (needs, parts.Length > 1 && parts[1] is not "" ? parts[1] : null);
+    }
+
+    sealed record Row(string Name, string Description, string? Game, string? Needs);
 
     /// <summary>Reads names and descriptions from a table in the README whose rows link to the project folders.</summary>
     static Dictionary<string, Row> ReadmeRows(string readme)
@@ -221,7 +232,7 @@ public sealed partial class GitHubCatalog(HttpClient http, string cacheFile)
             var link = FolderLink().Match(line);
             if (!link.Success) continue;
             string? Cell(string name) => Array.IndexOf(head, name) is >= 0 and var i && i < cells.Length ? Plain(cells[i]) : null;
-            if (Cell("name") is { } n) rows[link.Groups[1].Value.Trim('/')] = new Row(n, Cell("description") ?? "", Cell("minecraft"));
+            if (Cell("name") is { } n) rows[link.Groups[1].Value.Trim('/')] = new Row(n, Cell("description") ?? "", Cell("minecraft"), Cell("needs"));
         }
         return rows;
     }

@@ -30,6 +30,7 @@
             </WrapPanel>
             <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" FontSize="13.5" ToolTip.Tip="{Binding Description}" IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" Text="{Binding Meta}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="{Binding Needs}" TextWrapping="Wrap" IsVisible="{Binding Needs, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ItemsControl ItemsSource="{Binding Copies}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="a:ItemVm">
@@ -43,7 +44,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <DockPanel>
-            <Button Classes="link" Content="How to use it" Command="{Binding ReadMoreCommand}" Margin="-8,0,8,0" VerticalAlignment="Center" ToolTip.Tip="Opens the instructions on GitHub" />
+            <Button Classes="link" Content="Details on GitHub" Command="{Binding ReadMoreCommand}" Margin="-8,0,8,0" VerticalAlignment="Center" ToolTip.Tip="Opens its page on GitHub: what it does, how to use it and what it needs" />
             <WrapPanel ItemsAlignment="End" ItemSpacing="8" LineSpacing="6">
               <ContentControl Content="{Binding Only}" ContentTemplate="{StaticResource ItemActions}" IsVisible="{Binding HasOnly}" />
               <Button Classes="link" Content="Install a fresh copy" Command="{Binding InstallCommand}" IsVisible="{Binding CanAddCopy}" ToolTip.Tip="Adds a new, unplayed copy next to the one you have" />
@@ -150,7 +151,7 @@
                     <Border Classes="tag" Margin="0,2,6,4" Padding="10,2,2,2">
                       <StackPanel Orientation="Horizontal" Spacing="2">
                         <TextBlock Text="{Binding Text}" VerticalAlignment="Center" />
-                        <Button Classes="link" Content="✕" Command="{Binding RemoveCommand}" Padding="7,2" ToolTip.Tip="Take this out of the queue" AutomationProperties.Name="{Binding RemoveName}" />
+                        <Button Classes="link x" Content="✕" Command="{Binding RemoveCommand}" Padding="7,2" ToolTip.Tip="Take this out of the queue" AutomationProperties.Name="{Binding RemoveName}" />
                       </StackPanel>
                     </Border>
                   </DataTemplate>
@@ -193,7 +194,7 @@
       <Panel>
         <!-- Everything, or only what's on this PC -->
         <DockPanel Margin="20,12,0,0" IsVisible="{Binding Page, Converter={x:Static a:Convert.IsPage}, ConverterParameter=Home}">
-          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,0,20,8">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,20,8">
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="2" Background="{DynamicResource Card}">
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <Button Classes="tab filter" Classes.on="{Binding !OnlyHere}" Content="Everything" Command="{Binding ShowEverythingCommand}" />
@@ -201,8 +202,9 @@
               </StackPanel>
             </Border>
             <TextBox Grid.Column="1" Text="{Binding Search}" PlaceholderText="Search" Width="260" HorizontalAlignment="Left" VerticalAlignment="Center" />
-            <Button Grid.Column="2" Content="Check again" Command="{Binding CheckGitHubCommand}" IsEnabled="{Binding Idle}" VerticalAlignment="Center" />
-            <Button Grid.Column="3" Classes="main" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding Updates}" IsEnabled="{Binding CanUpdateAll}" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="link" Content="View on GitHub" Command="{Binding OpenGitHubCommand}" VerticalAlignment="Center" ToolTip.Tip="Opens the web page with all these projects" />
+            <Button Grid.Column="3" Content="Check again" Command="{Binding CheckGitHubCommand}" IsEnabled="{Binding Idle}" VerticalAlignment="Center" />
+            <Button Grid.Column="4" Classes="main" Content="{Binding UpdateAllText}" Command="{Binding UpdateAllCommand}" IsVisible="{Binding Updates}" IsEnabled="{Binding CanUpdateAll}" VerticalAlignment="Center" />
           </Grid>
           <ScrollViewer>
             <StackPanel Margin="0,0,20,20">

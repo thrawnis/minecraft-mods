@@ -13,7 +13,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 | **Minecraft** | Java Edition, any version your projects support |
 | **Launchers found by itself** | Minecraft Launcher, CurseForge, Modrinth App, Prism Launcher; any other folder can be added |
 | **Mod loader** | Fabric (set up for you in the Minecraft Launcher) |
-| **App version** | 1.6.0 |
+| **App version** | 1.7.0 |
 
 ## Dependencies
 
@@ -22,7 +22,7 @@ A Windows app that shows the Minecraft mods, resource packs and worlds on this G
 ## Installation
 
 1. Start Minecraft once from its launcher if you never have, so its folder exists. Then close the game and the launcher.
-2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.6.0.exe`.
+2. Open this repository's **Releases** page, find **Mod & Map Manager** and download `ModMapManager-1.7.0.exe`.
 3. Move it to a place where it can stay, such as your Documents folder or desktop, and double-click it. There is no installer.
 4. If Windows says it protected your PC, choose **More info**, then **Run anyway** (see [Special instructions](#special-instructions)).
 5. It opens with your projects straight away. No sign-in is needed; only public projects are read.
@@ -42,6 +42,10 @@ On **Mods & maps**, each card has the buttons that fit:
 - **Not installed:** **Install**.
 - **Installed:** an *On this PC* label, a switch to turn mods and packs on or off, **Back up** for worlds, and **Remove**. **Update** appears when there's a newer version, and **Update all** does every mod and resource pack at once.
 - **From elsewhere:** things you installed yourself are listed below your own, without updates.
+
+Each card also says **what it needs**: a ✓ marks what you already have, and what's missing is added for you when you install. Worlds and resource packs need only Minecraft.
+
+**Details on GitHub** on a card opens that project's own page. **View on GitHub** at the top opens the page with all of them.
 
 Problems are listed at the top with a **Fix** button. Links next to the headings open the mods, resource packs and worlds folders.
 
@@ -64,7 +68,7 @@ If something is wrong that could keep your mods or Minecraft from working, **Pla
 The app keeps itself up to date. When you open it, press **Check again** or start Windows (with notifications on), it looks for a new version, downloads it, checks it, and replaces itself. If its window is open, it finishes what's in the queue first, then closes and opens again.
 
 - Your settings, backups, mods and worlds stay as they are.
-- The file keeps its name, so shortcuts still work. `ModMapManager-1.6.0.exe` can therefore hold a newer version; **Settings** shows the real one at the bottom.
+- The file keeps its name, so shortcuts still work. `ModMapManager-1.7.0.exe` can therefore hold a newer version; **Settings** shows the real one at the bottom.
 - If it doesn't work, for example without internet, the version you have keeps working and **Update the app** appears at the top.
 - To decide yourself, untick **Update this app by itself** in **Settings**.
 
@@ -76,7 +80,7 @@ Mods aren't part of a map. They're installed once and work in **every** world an
 
 1. In the Minecraft Launcher, open the list next to the **Play** button and choose **Fabric 26.x** (the version chosen at the top of this app). Entries such as "Latest release" play without mods.
 2. Press Play. The title screen says **(Modded)** at the bottom left when it worked.
-3. Fabric has no list of mods inside the game, so look for what the mod does. **How to use it** in this app shows its keys.
+3. Fabric has no list of mods inside the game, so look for what the mod does. **Details on GitHub** on its card shows its keys.
 
 The **On this PC** filter says above your mods whether they were loaded the last time you played, and if not, why. It reads that from Minecraft's own log.
 
@@ -105,7 +109,7 @@ The **On this PC** filter says above your mods whether they were loaded the last
 
 ### How the app finds projects
 
-It reads the public repositories of one GitHub profile, set by `GitHubUser` in `src/App/Platform.cs`. It goes through all of them except forks and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names and descriptions come from the table in the repository's README. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`. A mod with one file for several versions leaves `+mc…` out and says so in the table's Minecraft column, for example "Any 26.x".
+It reads the public repositories of one GitHub profile, set by `GitHubUser` in `src/App/Platform.cs`. It goes through all of them except forks and lists `.jar` and `.zip` files in `mods/<name>/release/`, `texture-packs/<name>/release/` or `worlds/<name>/release/`, and files attached to GitHub Releases. Names, descriptions and what a project needs come from the table in the repository's README: the **Needs** column has a list such as "Fabric, Fabric API" or "Nothing else", and optionally a note after a semicolon. Files are named `<name>[-<style>]-<version>[+mc<Minecraft version>]`. A mod with one file for several versions leaves `+mc…` out and says so in the table's Minecraft column, for example "Any 26.x".
 
 ## Building from source
 
@@ -124,6 +128,7 @@ dotnet publish src/App -c Release -r win-x64 -o out
 
 ## Changelog
 
+- **1.7.0** — Cards say what a mod, map or pack needs and whether you have it. Clearer links to GitHub: one for everything and one on each card.
 - **1.6.0** — The app updates itself. You can turn that off in Settings.
 - **1.5.0** — **Play** warns when there are problems. Finds mods that need another version of a mod, and mods that can't be used together. Tries again by itself when GitHub or Fabric is briefly too busy.
 - **1.4.0** — One page for everything, with an **On this PC** filter, instead of separate Get and On this PC pages.

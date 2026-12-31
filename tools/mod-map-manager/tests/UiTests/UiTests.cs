@@ -180,7 +180,7 @@ public class UiTests
         await d.Click("Install", "Maze");
         Assert.True(d.Button("Remove", "Maze").IsEffectivelyEnabled);
         Assert.Equal(["Install a fresh copy"], d.Buttons("Maze").Where(b => b.StartsWith("Install")));
-        await d.Click("How to use it", "Maze");
+        await d.Click("Details on GitHub", "Maze");
         Assert.Contains(opened, o => o.StartsWith("https://github.com/someone/minecraft-stuff/tree/HEAD/worlds/maze"));
 
         Publish(pc, "1.1.0", app: "1.1.0");
@@ -361,6 +361,38 @@ public class UiTests
         web.Go.SetResult();
         await d.Until(() => modsAtRestart is not null);
         Assert.Contains("forever-flying", modsAtRestart);
+        d.Window.Close();
+    });
+
+    [Fact]
+    public Task Cards_say_what_is_needed_and_link_to_GitHub() => Run(async () =>
+    {
+        using var pc = new Pc();
+        Publish(pc, "1.0.0");
+        pc.Web.Text($"https://raw.githubusercontent.com/{Pc.Repo}/HEAD/README.md", """
+            | Name | Needs | Folder |
+            |---|---|---|
+            | Forever Flying | Fabric, Fabric API; in multiplayer the server needs it too | [x](mods/forever-flying/) |
+            | Maze | Nothing else | [x](worlds/maze/) |
+            """);
+        var opened = new List<string>();
+        var d = await Open(For(pc, opened));
+        string Needs(string name) => d.Vm.Cards.Single(c => c.Name == name).Needs;
+        Assert.True(d.Sees("Needs Fabric and Fabric API  ·  Added for you when you install  ·  In multiplayer the server needs it too"));
+        Assert.True(d.Sees("Needs only Minecraft"));
+        Assert.Equal("", Needs("Low Fire")); // the table doesn't say
+
+        await d.Click("Install", "Forever Flying");
+        Assert.Equal("Needs Fabric ✓ and Fabric API ✓  ·  In multiplayer the server needs it too", Needs("Forever Flying"));
+        await d.Click("Remove", "Forever Flying");
+        foreach (var f in Directory.GetFiles(pc.Game.Mods, "fabric-api*")) File.Delete(f);
+        await d.Click("Check again");
+        Assert.StartsWith("Needs Fabric ✓ and Fabric API  ·  Added for you", Needs("Forever Flying"));
+
+        await d.Click("View on GitHub");
+        Assert.Equal($"https://github.com/{Pc.Repo}", opened[^1]);
+        await d.Click("Details on GitHub", "Forever Flying");
+        Assert.Equal($"https://github.com/{Pc.Repo}/tree/HEAD/mods/forever-flying#readme", opened[^1]);
         d.Window.Close();
     });
 
@@ -670,6 +702,15 @@ public class UiTests
             Assert.Equal(Status.UpToDate, d.Vm.Cards.Single(c => c.Project.Id == p.Id).Status);
         }
         d.Shot("get-installed");
+        // What the table says is needed is what the mods really ask for.
+        foreach (var p in d.Vm.Catalog.Projects)
+        {
+            Assert.NotNull(p.Needs);
+            if (p.Kind != Kind.Mod) { Assert.Empty(p.Needs); continue; }
+            var asks = d.Vm.Installed.Single(i => i.ProjectId == p.Id).Depends.Select(x => x.Id).Where(x => x is not ("minecraft" or "java"))
+                .Select(x => x switch { "fabricloader" => "Fabric", Manager.FabricApiId => "Fabric API", _ => x });
+            Assert.Equal(asks.Order(), p.Needs.Order());
+        }
         Assert.True(Fabric.IsReady(pc.Game.Path, d.Vm.Game!, [[">=0.19.5"]]));
         await d.Click("On this PC");
         Assert.Contains("old-mod", Assert.Single(d.Vm.Problems).Title);
